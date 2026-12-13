@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:secureshieldx/core/services/app_scanner_service.dart';
 import 'package:secureshieldx/core/services/network_security_service.dart';
@@ -73,6 +74,94 @@ void main() {
       for (final app in apps) {
         quarantine.unquarantineApp(app.packageName);
       }
+    });
+
+    test('Live Android channel returns real apps (Instagram, Snapchat, Camera) and nearby Wi-Fi without mock Wi-Fi', () async {
+      const channel = MethodChannel('com.secureshieldx.app/scanner');
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'getInstalledApps') {
+          return [
+            {
+              'appName': 'Instagram',
+              'packageName': 'com.instagram.android',
+              'versionName': '310.0',
+              'isSystemApp': false,
+              'hasLaunchIntent': true,
+              'isCameraApp': false,
+              'requestedPermissions': ['android.permission.CAMERA', 'android.permission.INTERNET'],
+            },
+            {
+              'appName': 'Snapchat',
+              'packageName': 'com.snapchat.android',
+              'versionName': '12.0',
+              'isSystemApp': false,
+              'hasLaunchIntent': true,
+              'isCameraApp': false,
+              'requestedPermissions': ['android.permission.CAMERA', 'android.permission.RECORD_AUDIO'],
+            },
+            {
+              'appName': 'Camera',
+              'packageName': 'com.android.camera',
+              'versionName': '4.0',
+              'isSystemApp': true,
+              'hasLaunchIntent': true,
+              'isCameraApp': true,
+              'requestedPermissions': ['android.permission.CAMERA'],
+            },
+          ];
+        }
+        if (call.method == 'getNetworkSecurityAudit') {
+          return {
+            'isConnected': true,
+            'transportType': 'Wi-Fi',
+            'ssid': 'HomeFiber_5G',
+            'isWifi': true,
+            'isVpnActive': false,
+            'isValidated': true,
+            'isCaptivePortal': false,
+            'privateDnsActive': true,
+            'dnsServers': ['1.1.1.1'],
+            'localIp': '192.168.1.24',
+            'interfaceName': 'wlan0',
+            'wifiPermissionGranted': true,
+            'locationEnabled': true,
+            'nearbyWifiNetworks': [
+              {
+                'ssid': 'HomeFiber_5G',
+                'bssid': 'aa:bb:cc:dd:ee:01',
+                'capabilities': '[WPA2-PSK-CCMP][ESS]',
+                'level': -48,
+                'frequency': 5180,
+                'isCurrent': true,
+              },
+              {
+                'ssid': 'Neighbor_Open_Router',
+                'bssid': 'aa:bb:cc:dd:ee:02',
+                'capabilities': '[ESS]',
+                'level': -72,
+                'frequency': 2437,
+                'isCurrent': false,
+              },
+            ],
+          };
+        }
+        return null;
+      });
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null);
+      });
+
+      final apps = await AppScannerService().scanInstalledApps(forceRefresh: true);
+      expect(AppScannerService().isLiveNativeScan, isTrue);
+      expect(apps.map((a) => a.name), containsAll(['Instagram', 'Snapchat', 'Camera']));
+
+      final audit = await NetworkSecurityService().auditNetworks(scannedApps: apps);
+      expect(audit.isLiveNativeAudit, isTrue);
+      expect(audit.nearbyWifiCount, equals(2));
+      expect(audit.detectedNetworks.any((n) => n.networkName == 'Neighbor_Open_Router'), isTrue);
+      expect(audit.detectedNetworks.any((n) => n.networkName == 'FreeAirport_5G_Unsecured'), isFalse);
     });
   });
 }

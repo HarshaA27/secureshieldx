@@ -32,6 +32,7 @@ class _AppsOverviewScreenState extends State<AppsOverviewScreen> {
   RiskLevel? _selectedRiskFilter;
   bool _onlyNetworkHarm = false;
   bool _hideSystemApps = false;
+  bool _onlyLaunchableApps = true;
   List<InstalledAppModel> _scannedApps = [];
   bool _isLoading = true;
 
@@ -54,6 +55,8 @@ class _AppsOverviewScreenState extends State<AppsOverviewScreen> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final scanner = AppScannerService();
+    final isLiveDevice = scanner.isLiveNativeScan;
     final allApps = _scannedApps.isNotEmpty ? _scannedApps : MockData.installedApps;
 
     final filteredApps = allApps.where((app) {
@@ -63,7 +66,11 @@ class _AppsOverviewScreenState extends State<AppsOverviewScreen> {
       final matchesRisk = _selectedRiskFilter == null || app.riskLevel == _selectedRiskFilter;
       final matchesNet = !_onlyNetworkHarm || app.hasHarmfulNetworkBehavior;
       final matchesSys = !_hideSystemApps || !app.isSystemApp;
-      return matchesSearch && matchesRisk && matchesNet && matchesSys;
+      final matchesLaunchable = !isLiveDevice ||
+          !_onlyLaunchableApps ||
+          app.hasLaunchIntent ||
+          app.isCameraApp;
+      return matchesSearch && matchesRisk && matchesNet && matchesSys && matchesLaunchable;
     }).toList();
 
     final criticalCount = allApps.where((a) => a.riskLevel == RiskLevel.critical).length;
@@ -187,9 +194,45 @@ class _AppsOverviewScreenState extends State<AppsOverviewScreen> {
                       setState(() => _hideSystemApps = selected);
                     },
                   ),
+                  if (isLiveDevice) ...[
+                    const SizedBox(width: 8),
+                    FilterChip(
+                      avatar: const Icon(Icons.apps_rounded, size: 16),
+                      label: const Text('User & Camera Apps'),
+                      selected: _onlyLaunchableApps,
+                      onSelected: (selected) {
+                        setState(() => _onlyLaunchableApps = selected);
+                      },
+                    ),
+                  ],
                 ],
               ),
             ),
+
+            if (!isLiveDevice && !_isLoading) ...[
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.info_outline_rounded, size: 16, color: AppColors.primary),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Preview Mode (Web/Desktop): Install the Android APK on your mobile to scan your real apps (Instagram, Snapchat, Camera, etc.).',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
 
             const SizedBox(height: 16),
 

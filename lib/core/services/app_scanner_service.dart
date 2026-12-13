@@ -13,8 +13,10 @@ class AppScannerService extends ChangeNotifier {
   AppScannerService._internal();
 
   List<InstalledAppModel>? _cachedScannedApps;
+  bool _isLiveNativeScan = false;
 
   List<InstalledAppModel>? get cachedApps => _cachedScannedApps;
+  bool get isLiveNativeScan => _isLiveNativeScan;
 
   Future<bool> openAndroidAppSettings(String packageName) async {
     if (defaultTargetPlatform == TargetPlatform.android && !kIsWeb) {
@@ -66,6 +68,10 @@ class AppScannerService extends ChangeNotifier {
             final String packageName = item['packageName'] as String? ?? 'com.app.$i';
             final String versionName = item['versionName'] as String? ?? '1.0.0';
             final bool isSystemApp = item['isSystemApp'] as bool? ?? false;
+            final bool hasLaunchIntent = item['hasLaunchIntent'] as bool? ?? !isSystemApp;
+            final bool isCameraApp = item['isCameraApp'] as bool? ??
+                (appName.toLowerCase().contains('camera') ||
+                    packageName.toLowerCase().contains('camera'));
             final String? installerPkg = item['installerPackage'] as String?;
             final String categoryLabel = item['category'] as String? ?? (isSystemApp ? 'System' : 'User App');
             final bool allowsCleartext = item['allowsCleartextTraffic'] as bool? ?? false;
@@ -218,7 +224,11 @@ class AppScannerService extends ChangeNotifier {
                 packageName: packageName,
                 version: versionName,
                 developer: isSystemApp ? 'Android System OS' : installerSource,
-                icon: isSystemApp ? Icons.android_rounded : Icons.phone_android_rounded,
+                icon: isCameraApp
+                    ? Icons.camera_alt_rounded
+                    : (isSystemApp
+                        ? Icons.android_rounded
+                        : Icons.phone_android_rounded),
                 riskLevel: appRiskLevel,
                 riskScore: totalRiskScore,
                 category: categoryLabel,
@@ -234,6 +244,8 @@ class AppScannerService extends ChangeNotifier {
                 allowsCleartextTraffic: allowsCleartext,
                 isSideloaded: isSideloaded,
                 isSystemApp: isSystemApp,
+                hasLaunchIntent: hasLaunchIntent,
+                isCameraApp: isCameraApp,
                 installerSource: installerSource,
                 networkFindings: networkFindings,
                 rxBytes: rxBytes,
@@ -242,11 +254,18 @@ class AppScannerService extends ChangeNotifier {
             );
           }
 
-          // Sort apps by combined risk & network risk descending
+          // Prioritize user-facing launchable apps & camera apps, then sort by risk descending
           parsedApps.sort((a, b) {
+            final aFacing = (a.hasLaunchIntent || a.isCameraApp) ? 1 : 0;
+            final bFacing = (b.hasLaunchIntent || b.isCameraApp) ? 1 : 0;
+            if (aFacing != bFacing) return bFacing.compareTo(aFacing);
+            final aUser = !a.isSystemApp ? 1 : 0;
+            final bUser = !b.isSystemApp ? 1 : 0;
+            if (aUser != bUser) return bUser.compareTo(aUser);
             final cmp = b.riskScore.compareTo(a.riskScore);
             return cmp != 0 ? cmp : b.networkRiskScore.compareTo(a.networkRiskScore);
           });
+          _isLiveNativeScan = true;
           _cachedScannedApps = parsedApps;
           notifyListeners();
           return parsedApps;

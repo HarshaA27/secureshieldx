@@ -42,6 +42,8 @@ class InstalledAppModel {
   final bool allowsCleartextTraffic;
   final bool isSideloaded;
   final bool isSystemApp;
+  final bool hasLaunchIntent;
+  final bool isCameraApp;
   final String installerSource;
   final List<String> networkFindings;
   final int rxBytes;
@@ -68,6 +70,8 @@ class InstalledAppModel {
     this.allowsCleartextTraffic = false,
     this.isSideloaded = false,
     this.isSystemApp = false,
+    this.hasLaunchIntent = true,
+    this.isCameraApp = false,
     this.installerSource = 'Google Play Store',
     this.networkFindings = const [],
     this.rxBytes = 0,
@@ -142,6 +146,10 @@ class NetworkAuditResult {
   final RiskLevel overallRiskLevel;
   final List<HarmfulNetworkModel> detectedNetworks;
   final List<String> securityRecommendations;
+  final bool isLiveNativeAudit;
+  final bool wifiPermissionGranted;
+  final bool locationEnabled;
+  final int nearbyWifiCount;
 
   const NetworkAuditResult({
     required this.auditedAt,
@@ -161,6 +169,10 @@ class NetworkAuditResult {
     required this.overallRiskLevel,
     required this.detectedNetworks,
     required this.securityRecommendations,
+    this.isLiveNativeAudit = false,
+    this.wifiPermissionGranted = true,
+    this.locationEnabled = true,
+    this.nearbyWifiCount = 0,
   });
 
   int get criticalNetworksCount =>

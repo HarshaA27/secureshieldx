@@ -1188,10 +1188,95 @@ class _NetworkSecurityScreenState extends State<NetworkSecurityScreen> {
                           ),
                         ),
 
-                        const SizedBox(height: 24),
+                        const SizedBox(height: 16),
+
+                        if (audit.isLiveNativeAudit &&
+                            (!audit.wifiPermissionGranted || !audit.locationEnabled))
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 16),
+                            child: CustomCard(
+                              borderGradient: AppColors.primaryGradient,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      const Icon(Icons.wifi_find_rounded,
+                                          color: AppColors.secondary),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Text(
+                                          !audit.wifiPermissionGranted
+                                              ? 'Permission Needed for Nearby Wi-Fi Scan'
+                                              : 'Turn On Location (GPS) for Nearby Wi-Fi',
+                                          style: const TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 13),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    !audit.wifiPermissionGranted
+                                        ? 'Android requires Location & Nearby Wi-Fi permission to list real Wi-Fi routers around you.'
+                                        : 'Enable Location in Android Quick Settings, then tap Scan Nearby Wi-Fi.',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodySmall
+                                        ?.copyWith(fontSize: 11),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  CustomButton(
+                                    text: 'Allow Wi-Fi Scan & Refresh',
+                                    variant: CustomButtonVariant.primary,
+                                    icon: const Icon(Icons.radar_rounded, size: 16),
+                                    onPressed: () async {
+                                      await netService.requestWifiPermissions();
+                                      await _runAudit();
+                                    },
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+
+                        if (!audit.isLiveNativeAudit)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 16),
+                            child: Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: AppColors.secondary.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                    color: AppColors.secondary.withValues(alpha: 0.35)),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.info_outline_rounded,
+                                      size: 16, color: AppColors.secondary),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      'Preview Mode (Web/Desktop): Run on an Android device to scan real nearby Wi-Fi routers around you.',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(fontSize: 11),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
 
                         Text(
-                          'Detected Networks & Critical Harm Scores (${audit.detectedNetworks.length})',
+                          audit.isLiveNativeAudit
+                              ? 'Live Wi-Fi & Network Audit (${audit.nearbyWifiCount} Nearby Wi-Fi • ${audit.detectedNetworks.length} Entries)'
+                              : 'Detected Networks & Critical Harm Scores (${audit.detectedNetworks.length})',
                           style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
                         ),
                         const SizedBox(height: 10),

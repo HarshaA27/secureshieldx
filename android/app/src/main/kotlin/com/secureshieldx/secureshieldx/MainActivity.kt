@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.location.LocationManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.TrafficStats
@@ -31,10 +32,12 @@ class MainActivity: FlutterActivity() {
     private val CHANNEL = "com.secureshieldx.app/scanner"
     private val VOICE_CHANNEL = "com.secureshieldx.app/voice"
     private val AUDIO_PERM_REQUEST_CODE = 4091
+    private val WIFI_PERM_REQUEST_CODE = 4092
     private var speechRecognizer: SpeechRecognizer? = null
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var pendingVoiceResult: MethodChannel.Result? = null
+    private var pendingWifiPermResult: MethodChannel.Result? = null
     private var pendingVoiceLocale: String = "en-US"
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -115,6 +118,9 @@ class MainActivity: FlutterActivity() {
                     } catch (e: Exception) {
                         result.error("WIFI_SETTINGS_ERROR", e.message, null)
                     }
+                }
+                "requestWifiPermissions" -> {
+                    handleRequestWifiPermissions(result)
                 }
                 else -> result.notImplemented()
             }
@@ -199,7 +205,48 @@ class MainActivity: FlutterActivity() {
                     res.error("PERMISSION_DENIED", "Microphone permission denied", null)
                 }
             }
+        } else if (requestCode == WIFI_PERM_REQUEST_CODE) {
+            val res = pendingWifiPermResult
+            pendingWifiPermResult = null
+            if (res != null) {
+                val anyGranted = grantResults.any { it == PackageManager.PERMISSION_GRANTED }
+                res.success(anyGranted || hasWifiScanPermissions())
+            }
         }
+    }
+
+    private fun hasWifiScanPermissions(): Boolean {
+        val fineGranted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        val nearbyGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.NEARBY_WIFI_DEVICES
+            ) == PackageManager.PERMISSION_GRANTED
+        } else {
+            true
+        }
+        return fineGranted && nearbyGranted
+    }
+
+    private fun handleRequestWifiPermissions(result: MethodChannel.Result) {
+        if (hasWifiScanPermissions()) {
+            result.success(true)
+            return
+        }
+        pendingWifiPermResult?.success(false)
+        pendingWifiPermResult = result
+
+        val perms = mutableListOf(
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.ACCESS_COARSE_LOCATION
+        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            perms.add(Manifest.permission.NEARBY_WIFI_DEVICES)
+        }
+        ActivityCompat.requestPermissions(this, perms.toTypedArray(), WIFI_PERM_REQUEST_CODE)
     }
 
     private fun beginSpeechRecognition(locale: String, result: MethodChannel.Result) {
@@ -258,7 +305,6 @@ class MainActivity: FlutterActivity() {
         tts?.shutdown()
         super.onDestroy()
     }
-    }
 
     private fun getNativeInstalledApps(): List<Map<String, Any?>> {
         val pm = packageManager
@@ -285,6 +331,11 @@ class MainActivity: FlutterActivity() {
             val packageName = pkgInfo.packageName
             val versionName = pkgInfo.versionName ?: "1.0.0"
             val requestedPermissions = pkgInfo.requestedPermissions?.toList() ?: emptyList<String>()
+            val hasLaunchIntent = pm.getLaunchIntentForPackage(packageName) != null
+            val isCameraApp = hasLaunchIntent && (
+                appName.contains("camera", ignoreCase = true) ||
+                packageName.contains("camera", ignoreCase = true)
+            )
 
             val installerPackage = try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -324,7 +375,9 @@ class MainActivity: FlutterActivity() {
                 "isDebuggable" to isDebuggable,
                 "targetSdkVersion" to appInfo.targetSdkVersion,
                 "rxBytes" to rxBytes,
-                "txBytes" to txBytes
+                "txBytes" to txBytes,
+                "hasLaunchIntent" to hasLaunchIntent,
+                "isCameraApp" to isCameraApp
             )
             apps.add(appData)
         }
@@ -376,6 +429,22 @@ class MainActivity: FlutterActivity() {
         }
 
         var ssid = if (isWifi) "Connected Wi-Fi" else transportType
+        var activeBssid = ""
+        val nearbyWifiNetworks = mutableListOf<Map<String, Any?>>()
+        val wifiPermissionGranted = hasWifiScanPermissions()
+        val locationEnabled = try {
+            val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                lm.isLocationEnabled
+            } else {
+                @Suppress("DEPRECATION")
+                lm.isProviderEnabled(LocationManager.GPS_PROVIDER) ||
+                    lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
+            }
+        } catch (_: Exception) {
+            true
+        }
+
         try {
             val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
             @Suppress("DEPRECATION")
@@ -383,6 +452,58 @@ class MainActivity: FlutterActivity() {
             val rawSsid = info?.ssid
             if (!rawSsid.isNullOrEmpty() && rawSsid != "<unknown ssid>") {
                 ssid = rawSsid.replace("\"", "")
+            }
+            activeBssid = info?.bssid ?: ""
+
+            if (wifiPermissionGranted) {
+                try {
+                    @Suppress("DEPRECATION")
+                    wm.startScan()
+                } catch (_: Exception) {}
+
+                val scanList = try {
+                    wm.scanResults ?: emptyList()
+                } catch (_: Exception) {
+                    emptyList()
+                }
+
+                // Deduplicate nearby Wi-Fi networks by SSID (or BSSID if hidden), keeping strongest signal
+                val bestByKey = linkedMapOf<String, android.net.wifi.ScanResult>()
+                for (sr in scanList) {
+                    @Suppress("DEPRECATION")
+                    val srSsid = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        sr.wifiSsid?.toString()?.replace("\"", "") ?: ""
+                    } else {
+                        sr.SSID ?: ""
+                    }
+                    val cleanSsid = srSsid.trim()
+                    val key = if (cleanSsid.isNotEmpty()) cleanSsid else "hidden:${sr.BSSID}"
+                    val existing = bestByKey[key]
+                    if (existing == null || sr.level > existing.level) {
+                        bestByKey[key] = sr
+                    }
+                }
+
+                for ((_, sr) in bestByKey) {
+                    @Suppress("DEPRECATION")
+                    val rawName = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        sr.wifiSsid?.toString()?.replace("\"", "") ?: ""
+                    } else {
+                        sr.SSID ?: ""
+                    }
+                    val displaySsid = if (rawName.trim().isNotEmpty()) rawName.trim() else "Hidden Wi-Fi (${sr.BSSID})"
+                    val isCurrent = (displaySsid == ssid) || (activeBssid.isNotEmpty() && activeBssid.equals(sr.BSSID, ignoreCase = true))
+                    nearbyWifiNetworks.add(
+                        mapOf(
+                            "ssid" to displaySsid,
+                            "bssid" to (sr.BSSID ?: "unknown"),
+                            "capabilities" to (sr.capabilities ?: "[ESS]"),
+                            "level" to sr.level,
+                            "frequency" to sr.frequency,
+                            "isCurrent" to isCurrent
+                        )
+                    )
+                }
             }
         } catch (_: Exception) {}
 
@@ -401,7 +522,10 @@ class MainActivity: FlutterActivity() {
             "privateDnsServer" to privateDnsServer,
             "httpProxy" to httpProxy,
             "localIp" to localIp,
-            "interfaceName" to interfaceName
+            "interfaceName" to interfaceName,
+            "wifiPermissionGranted" to wifiPermissionGranted,
+            "locationEnabled" to locationEnabled,
+            "nearbyWifiNetworks" to nearbyWifiNetworks
         )
     }
 

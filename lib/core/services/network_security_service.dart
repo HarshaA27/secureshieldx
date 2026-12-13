@@ -45,9 +45,25 @@ class NetworkSecurityService extends ChangeNotifier {
         overallRiskLevel: _scoreToLevel(_recalculateScore(updated)),
         detectedNetworks: updated,
         securityRecommendations: _lastAudit!.securityRecommendations,
+        isLiveNativeAudit: _lastAudit!.isLiveNativeAudit,
+        wifiPermissionGranted: _lastAudit!.wifiPermissionGranted,
+        locationEnabled: _lastAudit!.locationEnabled,
+        nearbyWifiCount: _lastAudit!.nearbyWifiCount,
       );
     }
     notifyListeners();
+  }
+
+  Future<bool> requestWifiPermissions() async {
+    if (defaultTargetPlatform == TargetPlatform.android && !kIsWeb) {
+      try {
+        final granted = await _channel.invokeMethod<bool>('requestWifiPermissions');
+        return granted ?? false;
+      } catch (e) {
+        debugPrint('requestWifiPermissions failed: $e');
+      }
+    }
+    return false;
   }
 
   Future<void> openWifiSettings() async {
@@ -76,11 +92,16 @@ class NetworkSecurityService extends ChangeNotifier {
     String? httpProxy;
     String localIp = '192.168.1.45';
     String interfaceName = 'wlan0';
+    bool isLiveNativeAudit = false;
+    bool wifiPermissionGranted = true;
+    bool locationEnabled = true;
+    List<Map<String, dynamic>> rawNearbyWifi = [];
 
     if (defaultTargetPlatform == TargetPlatform.android && !kIsWeb) {
       try {
         final raw = await _channel.invokeMapMethod<String, dynamic>('getNetworkSecurityAudit');
         if (raw != null) {
+          isLiveNativeAudit = true;
           isConnected = raw['isConnected'] as bool? ?? false;
           transportType = raw['transportType'] as String? ?? 'Unknown';
           ssid = raw['ssid'] as String? ?? transportType;
@@ -93,6 +114,13 @@ class NetworkSecurityService extends ChangeNotifier {
           httpProxy = raw['httpProxy'] as String?;
           localIp = raw['localIp'] as String? ?? 'Unavailable';
           interfaceName = raw['interfaceName'] as String? ?? 'none';
+          wifiPermissionGranted = raw['wifiPermissionGranted'] as bool? ?? true;
+          locationEnabled = raw['locationEnabled'] as bool? ?? true;
+          final rawWifiList = raw['nearbyWifiNetworks'] as List<dynamic>? ?? [];
+          rawNearbyWifi = rawWifiList
+              .whereType<Map>()
+              .map((m) => Map<String, dynamic>.from(m))
+              .toList();
         }
       } catch (e) {
         debugPrint('Native network audit failed: $e. Using heuristic baseline.');
@@ -164,7 +192,74 @@ class NetworkSecurityService extends ChangeNotifier {
       ),
     );
 
-    // 2. Include app-triggered harmful network endpoints from scanned apps
+    // 2. Include real nearby Wi-Fi networks scanned from Android WifiManager
+    for (final wifi in rawNearbyWifi) {
+      final wifiSsid = wifi['ssid'] as String? ?? 'Unknown Wi-Fi';
+      final bssid = wifi['bssid'] as String? ?? 'unknown';
+      final caps = (wifi['capabilities'] as String? ?? '[ESS]').toUpperCase();
+      final level = (wifi['level'] as num?)?.toInt() ?? -70;
+      final freq = (wifi['frequency'] as num?)?.toInt() ?? 2412;
+      final isCurrent = wifi['isCurrent'] as bool? ?? false;
+      final band = freq >= 4900 ? '5 GHz' : '2.4 GHz';
+
+      int score = 15;
+      String encLabel = 'WPA2 / RSN';
+      final List<String> indicators = [
+        'Signal: $level dBm • Band: $band ($freq MHz)',
+        'BSSID: $bssid${isCurrent ? " (Connected)" : ""}',
+      ];
+      String summary = 'Encrypted nearby Wi-Fi access point.';
+
+      if (caps.contains('WEP')) {
+        score = 90;
+        encLabel = 'WEP (Broken Encryption)';
+        indicators.add('Critical: WEP encryption can be cracked in minutes');
+        summary = 'Critical Threat: Outdated WEP Wi-Fi exposes traffic to interception.';
+      } else if (!caps.contains('WPA') &&
+          !caps.contains('RSN') &&
+          !caps.contains('SAE') &&
+          !caps.contains('EAP')) {
+        score = 85;
+        encLabel = 'OPEN / Unencrypted';
+        indicators.add('Critical: Open hotspot with zero link-layer encryption');
+        summary = 'Critical Threat: Unencrypted public Wi-Fi — attackers nearby can sniff traffic.';
+      } else if (caps.contains('WPA-') &&
+          !caps.contains('WPA2') &&
+          !caps.contains('RSN') &&
+          !caps.contains('SAE')) {
+        score = 58;
+        encLabel = 'WPA-TKIP (Legacy)';
+        indicators.add('High: Legacy WPA1/TKIP encryption detected');
+        summary = 'Elevated Risk: Legacy WPA encryption — prefer WPA2 or WPA3.';
+      } else if (caps.contains('SAE')) {
+        score = 10;
+        encLabel = 'WPA3-SAE Encrypted';
+        summary = 'Strong WPA3-SAE encryption verified.';
+      } else {
+        score = 18;
+        encLabel = 'WPA2 / RSN Encrypted';
+        summary = 'Standard WPA2/RSN encryption verified.';
+      }
+
+      final netId = 'wifi_${bssid.replaceAll(':', '_')}';
+      detectedNetworks.add(
+        HarmfulNetworkModel(
+          id: netId,
+          networkName: wifiSsid,
+          networkType: isCurrent ? 'Connected Nearby Wi-Fi' : 'Nearby Wi-Fi Router',
+          ipOrBssid: '$bssid • $band • $level dBm',
+          encryptionType: encLabel,
+          riskScore: score,
+          riskLevel: _scoreToLevel(score),
+          harmIndicators: indicators,
+          threatSummary: summary,
+          isActiveConnection: isCurrent,
+          isBlocked: _blockedNetworkIds.contains(netId),
+        ),
+      );
+    }
+
+    // 3. Include app-triggered harmful network endpoints from scanned apps
     final appsWithCriticalNet = scannedApps.where((a) => a.networkRiskScore >= 65).take(5);
     for (final app in appsWithCriticalNet) {
       final netId = 'app_net_${app.packageName}';
@@ -187,13 +282,27 @@ class NetworkSecurityService extends ChangeNotifier {
       );
     }
 
-    // 3. Include known harmful Wi-Fi / relay signatures detected in threat intelligence
-    for (final sample in MockData.sampleHarmfulNetworks) {
-      if (sample.riskLevel == RiskLevel.critical || sample.riskLevel == RiskLevel.high) {
-        detectedNetworks.add(
-          sample.copyWith(isBlocked: _blockedNetworkIds.contains(sample.id)),
-        );
+    // 4. Only use sample baseline networks when native Android audit is unavailable (Web/Desktop/Unit tests)
+    if (!isLiveNativeAudit) {
+      for (final sample in MockData.sampleHarmfulNetworks) {
+        if (sample.riskLevel == RiskLevel.critical || sample.riskLevel == RiskLevel.high) {
+          detectedNetworks.add(
+            sample.copyWith(isBlocked: _blockedNetworkIds.contains(sample.id)),
+          );
+        }
       }
+    }
+
+    if (isLiveNativeAudit && !wifiPermissionGranted) {
+      recommendations.insert(
+        0,
+        'Grant Location & Nearby Wi-Fi permission so SecureShield X can scan real nearby Wi-Fi networks around you.',
+      );
+    } else if (isLiveNativeAudit && !locationEnabled) {
+      recommendations.insert(
+        0,
+        'Turn on device Location (GPS) in Android Quick Settings so nearby Wi-Fi routers appear.',
+      );
     }
 
     detectedNetworks.sort((a, b) => b.riskScore.compareTo(a.riskScore));
@@ -221,6 +330,10 @@ class NetworkSecurityService extends ChangeNotifier {
       overallRiskLevel: _scoreToLevel(overallScore),
       detectedNetworks: detectedNetworks,
       securityRecommendations: recommendations,
+      isLiveNativeAudit: isLiveNativeAudit,
+      wifiPermissionGranted: wifiPermissionGranted,
+      locationEnabled: locationEnabled,
+      nearbyWifiCount: rawNearbyWifi.length,
     );
 
     _lastAudit = result;
