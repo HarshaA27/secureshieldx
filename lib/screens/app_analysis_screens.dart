@@ -12,7 +12,8 @@ import '../core/widgets/risk_badge.dart';
 import '../router/route_paths.dart';
 import '../core/config/env_config.dart';
 import '../core/services/llm_risk_explanation_service.dart';
-import 'placeholder_screen.dart';
+import '../core/services/quarantine_service.dart';
+import '../core/services/security_state_service.dart';
 
 
 /// 9. Installed Apps List with Risk Badges Screen
@@ -29,6 +30,8 @@ class AppsOverviewScreen extends StatefulWidget {
 class _AppsOverviewScreenState extends State<AppsOverviewScreen> {
   String _searchQuery = '';
   RiskLevel? _selectedRiskFilter;
+  bool _onlyNetworkHarm = false;
+  bool _hideSystemApps = false;
   List<InstalledAppModel> _scannedApps = [];
   bool _isLoading = true;
 
@@ -58,13 +61,16 @@ class _AppsOverviewScreenState extends State<AppsOverviewScreen> {
           app.packageName.toLowerCase().contains(_searchQuery.toLowerCase()) ||
           app.category.toLowerCase().contains(_searchQuery.toLowerCase());
       final matchesRisk = _selectedRiskFilter == null || app.riskLevel == _selectedRiskFilter;
-      return matchesSearch && matchesRisk;
+      final matchesNet = !_onlyNetworkHarm || app.hasHarmfulNetworkBehavior;
+      final matchesSys = !_hideSystemApps || !app.isSystemApp;
+      return matchesSearch && matchesRisk && matchesNet && matchesSys;
     }).toList();
 
     final criticalCount = allApps.where((a) => a.riskLevel == RiskLevel.critical).length;
     final highCount = allApps.where((a) => a.riskLevel == RiskLevel.high).length;
     final mediumCount = allApps.where((a) => a.riskLevel == RiskLevel.medium).length;
     final safeCount = allApps.where((a) => a.riskLevel == RiskLevel.safe).length;
+    final netHarmCount = allApps.where((a) => a.hasHarmfulNetworkBehavior).length;
 
     return Scaffold(
       appBar: CustomAppBar(
@@ -161,6 +167,24 @@ class _AppsOverviewScreenState extends State<AppsOverviewScreen> {
                     selected: _selectedRiskFilter == RiskLevel.safe,
                     onSelected: (selected) {
                       setState(() => _selectedRiskFilter = selected ? RiskLevel.safe : null);
+                    },
+                  ),
+                  const SizedBox(width: 8),
+                  FilterChip(
+                    avatar: const Icon(Icons.wifi_tethering_error_rounded,
+                        size: 16, color: AppColors.riskCritical),
+                    label: Text('Harmful Net ($netHarmCount)'),
+                    selected: _onlyNetworkHarm,
+                    onSelected: (selected) {
+                      setState(() => _onlyNetworkHarm = selected);
+                    },
+                  ),
+                  const SizedBox(width: 8),
+                  FilterChip(
+                    label: const Text('Hide System'),
+                    selected: _hideSystemApps,
+                    onSelected: (selected) {
+                      setState(() => _hideSystemApps = selected);
                     },
                   ),
                 ],
@@ -267,11 +291,11 @@ class _AppsOverviewScreenState extends State<AppsOverviewScreen> {
                                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                             children: [
                                               Text(
-                                                'Risk Score: ${app.riskScore}/100',
+                                                'Risk: ${app.riskScore}/100 • Net: ${app.networkRiskScore}/100',
                                                 style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
                                               ),
                                               Text(
-                                                '${app.permissions.length} Sensitive Perms • ${app.trackersCount} Trackers',
+                                                '${app.permissions.length} Perms • ${app.trackersCount} Trackers',
                                                 style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11),
                                               ),
                                             ],
@@ -365,9 +389,69 @@ class _AppDetailsScreenState extends State<AppDetailsScreen> {
     });
   }
 
+  void _handleQuarantineToggle() {
+    final isQuarantined = QuarantineService().isQuarantined(_app.packageName);
+    if (isQuarantined) {
+      QuarantineService().unquarantineApp(_app.packageName);
+      setState(() {});
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${_app.name} removed from Quarantine Vault.'),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    } else {
+      showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Row(
+            children: [
+              const Icon(Icons.security_rounded, color: AppColors.riskCritical),
+              const SizedBox(width: 10),
+              const Expanded(child: Text('Quarantine Application?')),
+            ],
+          ),
+          content: Text(
+            'Quarantining "${_app.name}" will isolate its background telemetry, revoke trusted execution status, and flag it in SecureShield Security Guard.\n\nDo you want to proceed with quarantine?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.riskCritical,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () {
+                Navigator.of(ctx).pop();
+                QuarantineService().quarantineApp(_app);
+                setState(() {});
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('${_app.name} has been isolated in Quarantine Vault.'),
+                    duration: const Duration(seconds: 3),
+                    action: SnackBarAction(
+                      label: 'View Vault',
+                      textColor: Colors.amber,
+                      onPressed: () => context.go(RoutePaths.appQuarantine),
+                    ),
+                  ),
+                );
+              },
+              child: const Text('Quarantine Now'),
+            ),
+          ],
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isQuarantined = QuarantineService().isQuarantined(_app.packageName);
 
     return Scaffold(
       appBar: CustomAppBar(
@@ -381,6 +465,35 @@ class _AppDetailsScreenState extends State<AppDetailsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (isQuarantined) ...[
+              Container(
+                margin: const EdgeInsets.only(bottom: 16),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: AppColors.riskCriticalBgDark,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.riskCritical),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(Icons.gpp_maybe_rounded, color: AppColors.riskCritical, size: 22),
+                    SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'APPLICATION ISOLATED IN QUARANTINE VAULT',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+
             // App Header Hero Card
             CustomCard(
               borderGradient: AppColors.criticalGradient,
@@ -468,10 +581,21 @@ class _AppDetailsScreenState extends State<AppDetailsScreen> {
                           text: 'Uninstall App',
                           variant: CustomButtonVariant.critical,
                           icon: const Icon(Icons.delete_forever_rounded, size: 18),
-                          onPressed: () {
+                          onPressed: () async {
+                            await AppScannerService().uninstallApp(_app.packageName);
+                            SecurityStateService().recalculateScoreAfterMitigation(
+                              AppScannerService().cachedApps ?? MockData.installedApps,
+                            );
+                            SecurityStateService().addLog(
+                              title: 'Application Uninstalled',
+                              subtitle: 'Triggered removal of ${_app.name} (${_app.packageName})',
+                              icon: Icons.delete_forever_rounded,
+                              color: AppColors.riskSafe,
+                            );
+                            if (!context.mounted) return;
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
-                                content: Text('Uninstalled ${_app.name} safely!'),
+                                content: Text('Removal triggered for ${_app.name}!'),
                                 duration: const Duration(seconds: 2),
                               ),
                             );
@@ -482,17 +606,10 @@ class _AppDetailsScreenState extends State<AppDetailsScreen> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: CustomButton(
-                          text: 'Quarantine',
-                          variant: CustomButtonVariant.secondary,
-                          icon: const Icon(Icons.security_rounded, size: 18),
-                          onPressed: () {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text('${_app.name} isolated in quarantine vault.'),
-                                duration: const Duration(seconds: 2),
-                              ),
-                            );
-                          },
+                          text: isQuarantined ? 'Un-Quarantine' : 'Quarantine',
+                          variant: isQuarantined ? CustomButtonVariant.outline : CustomButtonVariant.secondary,
+                          icon: Icon(isQuarantined ? Icons.lock_open_rounded : Icons.security_rounded, size: 18),
+                          onPressed: _handleQuarantineToggle,
                         ),
                       ),
                     ],
@@ -506,12 +623,82 @@ class _AppDetailsScreenState extends State<AppDetailsScreen> {
             // Risk Breakdown Cards Row
             Row(
               children: [
-                _buildMetricTile(context, 'Risk Score', '${_app.riskScore}/100', AppColors.riskCritical),
-                const SizedBox(width: 10),
-                _buildMetricTile(context, 'Trackers', '${_app.trackersCount} Found', AppColors.riskHigh),
-                const SizedBox(width: 10),
-                _buildMetricTile(context, 'Net Traffic', '142 MB/d', AppColors.secondary),
+                _buildMetricTile(context, 'App Risk', '${_app.riskScore}/100', AppColors.riskCritical),
+                const SizedBox(width: 8),
+                _buildMetricTile(
+                  context,
+                  'Net Harm',
+                  '${_app.networkRiskScore}/100',
+                  _app.networkRiskScore >= 75 ? AppColors.riskCritical : AppColors.riskHigh,
+                ),
+                const SizedBox(width: 8),
+                _buildMetricTile(context, 'Trackers', '${_app.trackersCount}', AppColors.riskHigh),
+                const SizedBox(width: 8),
+                _buildMetricTile(context, 'Traffic', _app.networkUsage.split(' ').first, AppColors.secondary),
               ],
+            ),
+
+            const SizedBox(height: 16),
+
+            // Network Harm & Origin Audit Card
+            CustomCard(
+              borderGradient: _app.hasHarmfulNetworkBehavior ? AppColors.criticalGradient : null,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        _app.hasHarmfulNetworkBehavior
+                            ? Icons.wifi_tethering_error_rounded
+                            : Icons.wifi_lock_rounded,
+                        color: _app.hasHarmfulNetworkBehavior
+                            ? AppColors.riskCritical
+                            : AppColors.riskSafe,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Network Harm & Origin Audit',
+                          style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                      RiskBadge(level: _app.networkRiskLevel, size: RiskBadgeSize.small),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Installer: ${_app.installerSource} • Cleartext HTTP: ${_app.allowsCleartextTraffic ? "PERMITTED (Risk)" : "Blocked (TLS)"}',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 8),
+                  if (_app.networkFindings.isEmpty)
+                    const Text('Standard HTTPS network posture.', style: TextStyle(fontSize: 11))
+                  else
+                    ..._app.networkFindings.map(
+                      (f) => Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              _app.hasHarmfulNetworkBehavior
+                                  ? Icons.warning_amber_rounded
+                                  : Icons.check_circle_outline_rounded,
+                              size: 14,
+                              color: _app.hasHarmfulNetworkBehavior
+                                  ? AppColors.riskCritical
+                                  : AppColors.riskSafe,
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(child: Text(f, style: const TextStyle(fontSize: 11))),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
 
             const SizedBox(height: 24),
@@ -727,6 +914,41 @@ class _AppDetailsScreenState extends State<AppDetailsScreen> {
               ),
             ),
 
+          // Visible API Error Banner if LLM call failed
+          if (_llmResult?.errorMessage != null && _llmResult!.errorMessage!.isNotEmpty)
+            Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: AppColors.riskCriticalBgDark,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: AppColors.riskCritical),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(Icons.error_outline_rounded, color: AppColors.riskCritical, size: 18),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Live LLM API Execution Notice / Error:',
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white),
+                        ),
+                        const SizedBox(height: 2),
+                        SelectableText(
+                          _llmResult!.errorMessage!,
+                          style: const TextStyle(fontSize: 10, color: AppColors.riskCriticalBorderLight, fontFamily: 'monospace'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
           // Detailed AI Explanation Content
           if (_isFetchingLlm)
             const Padding(
@@ -826,66 +1048,715 @@ class _AppDetailsScreenState extends State<AppDetailsScreen> {
 
 }
 
-class PermissionManagerScreen extends StatelessWidget {
+class PermissionManagerScreen extends StatefulWidget {
   final VoidCallback? onToggleTheme;
   final ThemeMode? currentThemeMode;
 
   const PermissionManagerScreen({super.key, this.onToggleTheme, this.currentThemeMode});
 
   @override
+  State<PermissionManagerScreen> createState() => _PermissionManagerScreenState();
+}
+
+class _PermissionManagerScreenState extends State<PermissionManagerScreen> {
+  String _selectedCategory = 'All';
+  final TextEditingController _searchController = TextEditingController();
+  late List<InstalledAppModel> _allApps;
+
+  @override
+  void initState() {
+    super.initState();
+    _allApps = AppScannerService().cachedApps ?? MockData.installedApps;
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _openAndroidSystemSettings(InstalledAppModel app) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Row(
+          children: [
+            const Icon(Icons.settings_suggest_rounded, color: AppColors.primary),
+            const SizedBox(width: 10),
+            Expanded(child: Text('Manage ${app.name} Permissions')),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Android OS Security Rule:',
+              style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'For user protection, Android OS restricts third-party apps from programmatically altering runtime permissions for other installed apps.\n\n'
+              'To grant or revoke permissions for "${app.name}":\n'
+              '1. Tap "Open Android App Settings" below.\n'
+              '2. Select "Permissions".\n'
+              '3. Toggle specific access (Camera, GPS, SMS, Contacts).',
+              style: const TextStyle(fontSize: 12, height: 1.4),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () async {
+              Navigator.of(ctx).pop();
+              final opened = await AppScannerService().openAndroidAppSettings(app.packageName);
+              if (!mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    opened
+                        ? 'Opened Android System Settings for ${app.name}'
+                        : 'Android App Settings preview for ${app.name} (${app.packageName})',
+                  ),
+                  duration: const Duration(seconds: 3),
+                ),
+              );
+            },
+            icon: const Icon(Icons.open_in_new_rounded, size: 16),
+            label: const Text('Open Android App Settings'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return SecureShieldPlaceholderScreen(
-      screenInfo: RoutePaths.getScreenByPath(RoutePaths.permissionManager),
-      onToggleTheme: onToggleTheme,
-      currentThemeMode: currentThemeMode,
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final query = _searchController.text.toLowerCase().trim();
+
+    final filteredApps = _allApps.where((app) {
+      final matchesQuery = app.name.toLowerCase().contains(query) ||
+          app.packageName.toLowerCase().contains(query);
+      if (!matchesQuery) return false;
+
+      if (_selectedCategory == 'Camera') {
+        return app.permissions.any((p) => p.name.toLowerCase().contains('camera'));
+      } else if (_selectedCategory == 'Microphone') {
+        return app.permissions.any((p) => p.name.toLowerCase().contains('mic') || p.name.toLowerCase().contains('record'));
+      } else if (_selectedCategory == 'Location') {
+        return app.permissions.any((p) => p.name.toLowerCase().contains('location') || p.name.toLowerCase().contains('gps'));
+      } else if (_selectedCategory == 'SMS & Contacts') {
+        return app.permissions.any((p) => p.name.toLowerCase().contains('sms') || p.name.toLowerCase().contains('contact'));
+      }
+      return true;
+    }).toList();
+
+    return Scaffold(
+      appBar: CustomAppBar(
+        title: 'Permission Sentinel Manager',
+        subtitle: 'Audit & Revoke Risky App Access',
+        showBackButton: true,
+        onBackPressed: () => context.go(RoutePaths.apps),
+      ),
+      body: Column(
+        children: [
+          // Android Security Rule Notice Banner
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            color: isDark ? AppColors.darkSurfaceVariant : AppColors.lightSurfaceVariant,
+            child: Row(
+              children: [
+                const Icon(Icons.info_outline_rounded, color: AppColors.secondary, size: 20),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Android OS enforces user-driven permission toggling in System Settings to prevent malware hijacking.',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Column(
+              children: [
+                // Search Bar
+                TextField(
+                  controller: _searchController,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    hintText: 'Search app or permission...',
+                    prefixIcon: const Icon(Icons.search_rounded, color: AppColors.primary),
+                    suffixIcon: query.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.clear_rounded),
+                            onPressed: () {
+                              _searchController.clear();
+                              setState(() {});
+                            },
+                          )
+                        : null,
+                    filled: true,
+                    fillColor: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(
+                        color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                      ),
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 12),
+
+                // Category Chips
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: ['All', 'Camera', 'Microphone', 'Location', 'SMS & Contacts'].map((cat) {
+                      final isSelected = _selectedCategory == cat;
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 8.0),
+                        child: FilterChip(
+                          label: Text(cat),
+                          selected: isSelected,
+                          selectedColor: AppColors.primary.withAlpha(50),
+                          checkmarkColor: AppColors.primary,
+                          labelStyle: TextStyle(
+                            color: isSelected ? AppColors.primary : (isDark ? Colors.white70 : Colors.black87),
+                            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                          ),
+                          onSelected: (_) {
+                            setState(() => _selectedCategory = cat);
+                          },
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          // Apps List
+          Expanded(
+            child: filteredApps.isEmpty
+                ? const CustomEmptyStateWidget(
+                    title: 'No Apps Found',
+                    description: 'No installed apps match the selected permission filter.',
+                    icon: Icons.security_rounded,
+                  )
+                : ListView.separated(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    itemCount: filteredApps.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 12),
+                    itemBuilder: (context, index) {
+                      final app = filteredApps[index];
+                      return CustomCard(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                CircleAvatar(
+                                  backgroundColor: AppColors.primary.withAlpha(30),
+                                  child: Icon(app.icon, color: AppColors.primary, size: 24),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        app.name,
+                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '${app.permissions.length} Sensitive Perms • ${app.packageName}',
+                                        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 10),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                RiskBadge(level: app.riskLevel, size: RiskBadgeSize.small),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: app.permissions.map((p) {
+                                return Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: isDark ? Colors.white10 : Colors.black.withAlpha(10),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(p.icon, size: 12, color: AppColors.primary),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        p.name,
+                                        style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                            const SizedBox(height: 12),
+                            SizedBox(
+                              width: double.infinity,
+                              child: CustomButton(
+                                text: 'Manage System Settings',
+                                variant: CustomButtonVariant.outline,
+                                icon: const Icon(Icons.settings_rounded, size: 16),
+                                onPressed: () => _openAndroidSystemSettings(app),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
     );
   }
 }
 
-class BehaviorTrackerScreen extends StatelessWidget {
+class BehaviorTrackerScreen extends StatefulWidget {
   final VoidCallback? onToggleTheme;
   final ThemeMode? currentThemeMode;
 
   const BehaviorTrackerScreen({super.key, this.onToggleTheme, this.currentThemeMode});
 
   @override
+  State<BehaviorTrackerScreen> createState() => _BehaviorTrackerScreenState();
+}
+
+class _BehaviorTrackerScreenState extends State<BehaviorTrackerScreen> {
+  bool _onlyCleartextOrCritical = false;
+
+  String _formatBytes(int bytes) {
+    if (bytes <= 0) return '0 MB';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(0)} KB';
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return SecureShieldPlaceholderScreen(
-      screenInfo: RoutePaths.getScreenByPath(RoutePaths.behaviorTracker),
-      onToggleTheme: onToggleTheme,
-      currentThemeMode: currentThemeMode,
+    final scanner = AppScannerService();
+
+    return AnimatedBuilder(
+      animation: scanner,
+      builder: (context, _) {
+        final apps = List<InstalledAppModel>.from(scanner.cachedApps ?? MockData.installedApps);
+        apps.sort((a, b) => b.networkRiskScore.compareTo(a.networkRiskScore));
+
+        final displayed = _onlyCleartextOrCritical
+            ? apps.where((a) => a.allowsCleartextTraffic || a.networkRiskScore >= 65).toList()
+            : apps;
+
+        final totalTrackers = apps.fold<int>(0, (sum, a) => sum + a.trackersCount);
+        final cleartextCount = apps.where((a) => a.allowsCleartextTraffic).length;
+        final criticalNetCount = apps.where((a) => a.networkRiskScore >= 75).length;
+
+        return Scaffold(
+          appBar: CustomAppBar(
+            title: 'App Behavior & Network Monitor',
+            subtitle: 'Background Sockets, Trackers & Data Exfiltration',
+            showBackButton: true,
+            onBackPressed: () => context.go(RoutePaths.apps),
+          ),
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    _summaryTile('Critical Net Apps', '$criticalNetCount', AppColors.riskCritical),
+                    const SizedBox(width: 8),
+                    _summaryTile('Cleartext HTTP', '$cleartextCount', AppColors.riskHigh),
+                    const SizedBox(width: 8),
+                    _summaryTile('Active Trackers', '$totalTrackers', AppColors.secondary),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'App Network Behavior (${displayed.length})',
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                    ),
+                    FilterChip(
+                      label: const Text('Critical / Cleartext Only', style: TextStyle(fontSize: 11)),
+                      selected: _onlyCleartextOrCritical,
+                      onSelected: (v) => setState(() => _onlyCleartextOrCritical = v),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                ListView.separated(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: displayed.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 10),
+                  itemBuilder: (context, index) {
+                    final app = displayed[index];
+                    return CustomCard(
+                      padding: const EdgeInsets.all(14),
+                      borderGradient: app.networkRiskScore >= 75 ? AppColors.criticalGradient : null,
+                      child: InkWell(
+                        onTap: () => context.go(RoutePaths.appDetails, extra: app),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(app.icon, color: AppColors.primary),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(app.name,
+                                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                                      Text(
+                                        'Net Harm: ${app.networkRiskScore}/100 • ${app.trackersCount} Trackers',
+                                        style: const TextStyle(fontSize: 11),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                RiskBadge(level: app.networkRiskLevel, size: RiskBadgeSize.small),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Traffic: ${app.networkUsage} (RX ${_formatBytes(app.rxBytes)} / TX ${_formatBytes(app.txBytes)})',
+                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                            ),
+                            if (app.networkFindings.isNotEmpty) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                app.networkFindings.first,
+                                style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _summaryTile(String label, String value, Color color) {
+    return Expanded(
+      child: CustomCard(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+        child: Column(
+          children: [
+            Text(value, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: color)),
+            const SizedBox(height: 2),
+            Text(label, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600), textAlign: TextAlign.center),
+          ],
+        ),
+      ),
     );
   }
 }
 
-class UninstallerAssistantScreen extends StatelessWidget {
+class UninstallerAssistantScreen extends StatefulWidget {
   final VoidCallback? onToggleTheme;
   final ThemeMode? currentThemeMode;
 
   const UninstallerAssistantScreen({super.key, this.onToggleTheme, this.currentThemeMode});
 
   @override
+  State<UninstallerAssistantScreen> createState() => _UninstallerAssistantScreenState();
+}
+
+class _UninstallerAssistantScreenState extends State<UninstallerAssistantScreen> {
+  final Set<String> _selectedPackages = {};
+
+  @override
   Widget build(BuildContext context) {
-    return SecureShieldPlaceholderScreen(
-      screenInfo: RoutePaths.getScreenByPath(RoutePaths.uninstallerAssistant),
-      onToggleTheme: onToggleTheme,
-      currentThemeMode: currentThemeMode,
+    final scanner = AppScannerService();
+
+    return AnimatedBuilder(
+      animation: scanner,
+      builder: (context, _) {
+        final allApps = scanner.cachedApps ?? MockData.installedApps;
+        final candidates = allApps
+            .where((a) =>
+                !a.isSystemApp &&
+                (a.riskLevel != RiskLevel.safe || a.isSideloaded || a.hasHarmfulNetworkBehavior))
+            .toList();
+
+        return Scaffold(
+          appBar: CustomAppBar(
+            title: 'Uninstaller & Threat Removal',
+            subtitle: 'Bulk Cleanup for Risky & Sideloaded Apps',
+            showBackButton: true,
+            onBackPressed: () => context.go(RoutePaths.apps),
+          ),
+          body: Column(
+            children: [
+              Expanded(
+                child: candidates.isEmpty
+                    ? CustomEmptyStateWidget(
+                        title: 'Device Clean',
+                        description: 'No high-risk, sideloaded, or harmful user apps found to remove.',
+                        icon: Icons.verified_user_rounded,
+                        actionButtonText: 'Rescan Apps',
+                        onActionButtonTap: () => context.go(RoutePaths.scanProgress),
+                      )
+                    : ListView.separated(
+                        padding: const EdgeInsets.all(20),
+                        itemCount: candidates.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 10),
+                        itemBuilder: (context, index) {
+                          final app = candidates[index];
+                          final isSelected = _selectedPackages.contains(app.packageName);
+                          return CustomCard(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            child: CheckboxListTile(
+                              contentPadding: EdgeInsets.zero,
+                              value: isSelected,
+                              activeColor: AppColors.riskCritical,
+                              onChanged: (val) {
+                                setState(() {
+                                  if (val == true) {
+                                    _selectedPackages.add(app.packageName);
+                                  } else {
+                                    _selectedPackages.remove(app.packageName);
+                                  }
+                                });
+                              },
+                              secondary: CircleAvatar(
+                                backgroundColor: AppColors.riskCritical.withAlpha(25),
+                                child: Icon(app.icon, color: AppColors.riskCritical),
+                              ),
+                              title: Text(app.name,
+                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                              subtitle: Text(
+                                'Risk ${app.riskScore}/100 • Net ${app.networkRiskScore}/100 • ${app.installerSource}',
+                                style: const TextStyle(fontSize: 11),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+              ),
+              if (candidates.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: CustomButton(
+                    text: _selectedPackages.isEmpty
+                        ? 'Select Apps to Uninstall'
+                        : 'Uninstall ${_selectedPackages.length} Selected App(s)',
+                    variant: CustomButtonVariant.critical,
+                    icon: const Icon(Icons.delete_sweep_rounded),
+                    onPressed: _selectedPackages.isEmpty
+                        ? null
+                        : () async {
+                            final toRemove = _selectedPackages.toList();
+                            for (final pkg in toRemove) {
+                              await scanner.uninstallApp(pkg);
+                            }
+                            SecurityStateService().recalculateScoreAfterMitigation(
+                              scanner.cachedApps ?? [],
+                            );
+                            SecurityStateService().addLog(
+                              title: 'Bulk Uninstaller Executed',
+                              subtitle: 'Triggered removal for ${toRemove.length} suspicious package(s).',
+                              icon: Icons.delete_sweep_rounded,
+                              color: AppColors.riskSafe,
+                            );
+                            setState(() => _selectedPackages.clear());
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('Triggered uninstall for ${toRemove.length} app(s).')),
+                            );
+                          },
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
 
-class AppComparisonScreen extends StatelessWidget {
+class AppComparisonScreen extends StatefulWidget {
   final VoidCallback? onToggleTheme;
   final ThemeMode? currentThemeMode;
 
   const AppComparisonScreen({super.key, this.onToggleTheme, this.currentThemeMode});
 
   @override
+  State<AppComparisonScreen> createState() => _AppComparisonScreenState();
+}
+
+class _AppComparisonScreenState extends State<AppComparisonScreen> {
+  String? _firstPkg;
+  String? _secondPkg;
+
+  @override
   Widget build(BuildContext context) {
-    return SecureShieldPlaceholderScreen(
-      screenInfo: RoutePaths.getScreenByPath(RoutePaths.appComparison),
-      onToggleTheme: onToggleTheme,
-      currentThemeMode: currentThemeMode,
+    final apps = AppScannerService().cachedApps ?? MockData.installedApps;
+    final appA = apps.firstWhere(
+      (a) => a.packageName == _firstPkg,
+      orElse: () => apps.first,
+    );
+    final appB = apps.firstWhere(
+      (a) => a.packageName == _secondPkg,
+      orElse: () => apps.length > 1 ? apps[1] : apps.first,
+    );
+
+    return Scaffold(
+      appBar: CustomAppBar(
+        title: 'App Safety Comparison',
+        subtitle: 'Side-by-Side Permission & Network Audit',
+        showBackButton: true,
+        onBackPressed: () => context.go(RoutePaths.apps),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: DropdownButtonFormField<String>(
+                    initialValue: appA.packageName,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'App A'),
+                    items: apps
+                        .map((a) => DropdownMenuItem(
+                              value: a.packageName,
+                              child: Text(a.name, overflow: TextOverflow.ellipsis),
+                            ))
+                        .toList(),
+                    onChanged: (v) => setState(() => _firstPkg = v),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: DropdownButtonFormField<String>(
+                    initialValue: appB.packageName,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'App B'),
+                    items: apps
+                        .map((a) => DropdownMenuItem(
+                              value: a.packageName,
+                              child: Text(a.name, overflow: TextOverflow.ellipsis),
+                            ))
+                        .toList(),
+                    onChanged: (v) => setState(() => _secondPkg = v),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            CustomCard(
+              child: Column(
+                children: [
+                  _compareRow('Overall Risk', '${appA.riskScore}/100', '${appB.riskScore}/100'),
+                  const Divider(),
+                  _compareRow('Network Harm', '${appA.networkRiskScore}/100', '${appB.networkRiskScore}/100'),
+                  const Divider(),
+                  _compareRow('Trackers Found', '${appA.trackersCount}', '${appB.trackersCount}'),
+                  const Divider(),
+                  _compareRow('Sensitive Perms', '${appA.permissions.length}', '${appB.permissions.length}'),
+                  const Divider(),
+                  _compareRow(
+                    'Cleartext HTTP',
+                    appA.allowsCleartextTraffic ? 'Allowed (Risk)' : 'Blocked',
+                    appB.allowsCleartextTraffic ? 'Allowed (Risk)' : 'Blocked',
+                  ),
+                  const Divider(),
+                  _compareRow('Install Origin', appA.installerSource, appB.installerSource),
+                  const Divider(),
+                  _compareRow('Net Traffic', appA.networkUsage, appB.networkUsage),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            CustomCard(
+              borderGradient: AppColors.primaryGradient,
+              child: Row(
+                children: [
+                  const Icon(Icons.auto_awesome_rounded, color: AppColors.primary),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      appA.riskScore < appB.riskScore
+                          ? 'Safer Choice: ${appA.name} has lower risk (${appA.riskScore} vs ${appB.riskScore}).'
+                          : appB.riskScore < appA.riskScore
+                              ? 'Safer Choice: ${appB.name} has lower risk (${appB.riskScore} vs ${appA.riskScore}).'
+                              : 'Both applications share an identical risk rating (${appA.riskScore}/100).',
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _compareRow(String metric, String valA, String valB) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          Expanded(
+            flex: 3,
+            child: Text(valA, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+          ),
+          Expanded(
+            flex: 3,
+            child: Text(metric, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+          ),
+          Expanded(
+            flex: 3,
+            child: Text(valB, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -902,167 +1773,180 @@ class AppQuarantineScreen extends StatefulWidget {
 }
 
 class _AppQuarantineScreenState extends State<AppQuarantineScreen> {
-  final List<InstalledAppModel> _quarantinedApps = [
-    MockData.installedApps[0], // SuperFlashlight
-    MockData.installedApps[2], // Speed Cleaner
-  ];
   bool _showEmptyStateDemo = false;
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: CustomAppBar(
-        title: 'Flagged Apps & Quarantine',
-        subtitle: 'Isolated Suspicious Packages',
-        showBackButton: true,
-        onBackPressed: () => context.go(RoutePaths.apps),
-        actions: [
-          IconButton(
-            icon: Icon(_showEmptyStateDemo ? Icons.view_list_rounded : Icons.filter_alt_off_rounded),
-            tooltip: 'Toggle Empty State Demo',
-            onPressed: () => setState(() => _showEmptyStateDemo = !_showEmptyStateDemo),
-          ),
-        ],
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Header Banner
-            CustomCard(
-              borderGradient: AppColors.criticalGradient,
-              child: Row(
-                children: [
-                  const CircleAvatar(
-                    backgroundColor: AppColors.riskCriticalBgLight,
-                    child: Icon(Icons.verified_user_rounded, color: AppColors.riskCritical),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Isolated Security Vault',
-                          style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.bold,
-                              ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Quarantined apps cannot execute background threads or access permissions.',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
+    final quarantineService = QuarantineService();
 
-            const SizedBox(height: 24),
+    return AnimatedBuilder(
+      animation: quarantineService,
+      builder: (context, _) {
+        final quarantinedApps = quarantineService.quarantinedApps;
 
-            if (_showEmptyStateDemo || _quarantinedApps.isEmpty)
-              CustomEmptyStateWidget(
-                title: 'Zero Flagged Apps in Quarantine',
-                description: 'No malicious or suspicious applications currently isolated. System real-time protection is active.',
-                icon: Icons.shield_rounded,
-                actionButtonText: 'Run Deep Scan',
-                onActionButtonTap: () => context.go(RoutePaths.fullScan),
-              )
-            else ...[
-              Text(
-                'Quarantined Applications (${_quarantinedApps.length})',
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-              ),
-              const SizedBox(height: 12),
-              ListView.separated(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: _quarantinedApps.length,
-                separatorBuilder: (context, index) => const SizedBox(height: 12),
-                itemBuilder: (context, index) {
-                  final app = _quarantinedApps[index];
-                  return CustomCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(app.icon, color: AppColors.primary, size: 28),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    app.name,
-                                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                  ),
-                                  Text(
-                                    app.packageName,
-                                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                          fontFamily: 'monospace',
-                                          fontSize: 11,
-                                        ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            RiskBadge(level: app.riskLevel),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          app.threatDescription,
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                        const SizedBox(height: 14),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: CustomButton(
-                                text: 'Unquarantine',
-                                variant: CustomButtonVariant.outline,
-                                onPressed: () {
-                                  setState(() => _quarantinedApps.removeAt(index));
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(content: Text('Restored ${app.name} from vault.')),
-                                  );
-                                },
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: CustomButton(
-                                text: 'Force Delete',
-                                variant: CustomButtonVariant.critical,
-                                onPressed: () {
-                                  setState(() => _quarantinedApps.removeAt(index));
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(content: Text('Permanently removed ${app.name}!')),
-                                  );
-                                },
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  );
-                },
+        return Scaffold(
+          appBar: CustomAppBar(
+            title: 'Flagged Apps & Quarantine',
+            subtitle: 'Isolated Suspicious Packages (${quarantinedApps.length})',
+            showBackButton: true,
+            onBackPressed: () => context.go(RoutePaths.apps),
+            actions: [
+              IconButton(
+                icon: Icon(_showEmptyStateDemo ? Icons.view_list_rounded : Icons.filter_alt_off_rounded),
+                tooltip: 'Toggle Empty State Demo',
+                onPressed: () => setState(() => _showEmptyStateDemo = !_showEmptyStateDemo),
               ),
             ],
+          ),
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(20.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                CustomCard(
+                  borderGradient: AppColors.criticalGradient,
+                  child: Row(
+                    children: [
+                      const CircleAvatar(
+                        backgroundColor: AppColors.riskCriticalBgLight,
+                        child: Icon(Icons.verified_user_rounded, color: AppColors.riskCritical),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Isolated Security Vault',
+                              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Quarantined apps are isolated from trusted execution and background telemetry.',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
 
-            const SizedBox(height: 30),
-          ],
-        ),
-      ),
+                const SizedBox(height: 24),
+
+                if (_showEmptyStateDemo || quarantinedApps.isEmpty)
+                  CustomEmptyStateWidget(
+                    title: 'Zero Flagged Apps in Quarantine',
+                    description:
+                        'No malicious or suspicious applications currently isolated. Run a scan or quarantine an app from App Details.',
+                    icon: Icons.shield_rounded,
+                    actionButtonText: 'Run Deep Scan',
+                    onActionButtonTap: () => context.go(RoutePaths.fullScan),
+                  )
+                else ...[
+                  Text(
+                    'Quarantined Applications (${quarantinedApps.length})',
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                  ),
+                  const SizedBox(height: 12),
+                  ListView.separated(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: quarantinedApps.length,
+                    separatorBuilder: (context, index) => const SizedBox(height: 12),
+                    itemBuilder: (context, index) {
+                      final app = quarantinedApps[index];
+                      return CustomCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(app.icon, color: AppColors.primary, size: 28),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        app.name,
+                                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                      ),
+                                      Text(
+                                        app.packageName,
+                                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                              fontFamily: 'monospace',
+                                              fontSize: 11,
+                                            ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                RiskBadge(level: app.riskLevel),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              app.threatDescription,
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                            const SizedBox(height: 14),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: CustomButton(
+                                    text: 'Unquarantine',
+                                    variant: CustomButtonVariant.outline,
+                                    onPressed: () {
+                                      quarantineService.unquarantineApp(app.packageName);
+                                      SecurityStateService().recalculateScoreAfterMitigation(
+                                        AppScannerService().cachedApps ?? MockData.installedApps,
+                                      );
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(content: Text('Restored ${app.name} from vault.')),
+                                      );
+                                    },
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: CustomButton(
+                                    text: 'Force Delete',
+                                    variant: CustomButtonVariant.critical,
+                                    onPressed: () async {
+                                      quarantineService.unquarantineApp(app.packageName);
+                                      await AppScannerService().uninstallApp(app.packageName);
+                                      SecurityStateService().recalculateScoreAfterMitigation(
+                                        AppScannerService().cachedApps ?? MockData.installedApps,
+                                      );
+                                      if (!context.mounted) return;
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(content: Text('Triggered removal for ${app.name}!')),
+                                      );
+                                    },
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ],
+
+                const SizedBox(height: 30),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -1073,12 +1957,136 @@ class AppPrivacyScorecardScreen extends StatelessWidget {
 
   const AppPrivacyScorecardScreen({super.key, this.onToggleTheme, this.currentThemeMode});
 
+  String _grade(int privacyScore) {
+    if (privacyScore >= 85) return 'A';
+    if (privacyScore >= 70) return 'B';
+    if (privacyScore >= 55) return 'C';
+    if (privacyScore >= 40) return 'D';
+    return 'F';
+  }
+
   @override
   Widget build(BuildContext context) {
-    return SecureShieldPlaceholderScreen(
-      screenInfo: RoutePaths.getScreenByPath(RoutePaths.appPrivacyScorecard),
-      onToggleTheme: onToggleTheme,
-      currentThemeMode: currentThemeMode,
+    final apps = AppScannerService().cachedApps ?? MockData.installedApps;
+    final avgRisk = apps.isEmpty
+        ? 0
+        : (apps.fold<int>(0, (s, a) => s + ((a.riskScore + a.networkRiskScore) ~/ 2)) / apps.length)
+            .round();
+    final privacyScore = (100 - avgRisk).clamp(0, 100);
+    final grade = _grade(privacyScore);
+
+    final smsApps = apps
+        .where((a) => a.permissions.any((p) => p.name.toLowerCase().contains('sms')))
+        .length;
+    final camMicApps = apps
+        .where((a) => a.permissions.any((p) =>
+            p.name.toLowerCase().contains('camera') ||
+            p.name.toLowerCase().contains('mic') ||
+            p.name.toLowerCase().contains('record')))
+        .length;
+    final cleartextApps = apps.where((a) => a.allowsCleartextTraffic).length;
+
+    return Scaffold(
+      appBar: CustomAppBar(
+        title: 'App Privacy Scorecard',
+        subtitle: 'Data Exposure & Network Privacy Grading',
+        showBackButton: true,
+        onBackPressed: () => context.go(RoutePaths.apps),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            CustomCard(
+              borderGradient: AppColors.primaryGradient,
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 30,
+                    backgroundColor: AppColors.primary,
+                    child: Text(
+                      grade,
+                      style: const TextStyle(
+                          fontSize: 28, fontWeight: FontWeight.w900, color: Colors.white),
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Device Privacy Score: $privacyScore/100',
+                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                        const SizedBox(height: 4),
+                        Text(
+                          '$smsApps SMS Readers • $camMicApps Camera/Mic • $cleartextApps Cleartext HTTP Apps',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+            Text(
+              'Per-App Privacy Grades',
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 10),
+            ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: apps.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 8),
+              itemBuilder: (context, index) {
+                final app = apps[index];
+                final appPrivacy = (100 - ((app.riskScore + app.networkRiskScore) ~/ 2)).clamp(0, 100);
+                final appGrade = _grade(appPrivacy);
+                return CustomCard(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  child: InkWell(
+                    onTap: () => context.go(RoutePaths.appDetails, extra: app),
+                    child: Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 18,
+                          backgroundColor: appPrivacy >= 70
+                              ? AppColors.riskSafe.withAlpha(30)
+                              : AppColors.riskCritical.withAlpha(30),
+                          child: Text(
+                            appGrade,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w900,
+                              color: appPrivacy >= 70 ? AppColors.riskSafe : AppColors.riskCritical,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(app.name,
+                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                              Text(
+                                'Privacy $appPrivacy/100 • ${app.trackersCount} Trackers • ${app.permissions.length} Perms',
+                                style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(Icons.chevron_right_rounded, color: Colors.grey),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

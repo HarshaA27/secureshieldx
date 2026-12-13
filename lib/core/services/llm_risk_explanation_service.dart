@@ -224,6 +224,144 @@ class LlmRiskExplanationService {
     }
   }
 
+  /// Asks live LLM API for cyber assistant response based on user input & conversation history
+  Future<ChatMessageModel> askCyberAssistant({
+    required String userQuery,
+    required List<ChatMessageModel> history,
+  }) async {
+    final model = EnvConfig.llmModel;
+    final apiKey = EnvConfig.llmApiKey;
+
+    if (!EnvConfig.hasApiKey) {
+      final fallbackText = _generateChatFallbackText(userQuery);
+      return ChatMessageModel(
+        id: 'msg_${DateTime.now().millisecondsSinceEpoch}',
+        sender: ChatSender.ai,
+        text: '$fallbackText\n\n*(Note: Add LLM_API_KEY in .env to activate live Gemini AI answers)*',
+        timestamp: DateTime.now(),
+        riskLevel: RiskLevel.safe,
+      );
+    }
+
+    try {
+      final provider = EnvConfig.llmProvider.toLowerCase();
+      String rawResponseText = '';
+
+      final systemPrompt = '''You are SecureShield AI, an expert mobile cybersecurity AI assistant inside the SecureShield X app. 
+Answer the user's cybersecurity, mobile security, privacy, malware, or phishing question accurately, clearly, and concisely. 
+Use markdown formatting (bolding, bullet points, numbered lists) for readability. 
+Provide practical, actionable advice for mobile users.''';
+
+      if (provider == 'openai') {
+        final openAiModel = model.contains('gemini') ? 'gpt-4o-mini' : model;
+        final url = Uri.parse('https://api.openai.com/v1/chat/completions');
+
+        final messagesPayload = [
+          {'role': 'system', 'content': systemPrompt},
+          ...history.take(6).map((m) => {
+            'role': m.sender == ChatSender.user ? 'user' : 'assistant',
+            'content': m.text,
+          }),
+          {'role': 'user', 'content': userQuery}
+        ];
+
+        final response = await http.post(
+          url,
+          headers: {
+            'Authorization': 'Bearer $apiKey',
+            'Content-Type': 'application/json',
+          },
+          body: jsonEncode({
+            'model': openAiModel,
+            'messages': messagesPayload,
+            'temperature': 0.5,
+          }),
+        ).timeout(const Duration(seconds: 15));
+
+        if (response.statusCode == 200) {
+          final jsonResponse = jsonDecode(response.body) as Map<String, dynamic>;
+          final choices = jsonResponse['choices'] as List<dynamic>?;
+          if (choices != null && choices.isNotEmpty) {
+            rawResponseText = choices[0]['message']['content'] as String? ?? '';
+          }
+        } else {
+          throw Exception('OpenAI API HTTP ${response.statusCode}: ${response.body}');
+        }
+      } else {
+        // Gemini REST API
+        final url = Uri.parse('https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey');
+
+        final contentsPayload = [
+          {
+            'parts': [
+              {'text': '$systemPrompt\n\nUser Question: $userQuery'}
+            ]
+          }
+        ];
+
+        final response = await http.post(
+          url,
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'contents': contentsPayload,
+            'generationConfig': {
+              'temperature': 0.5,
+              'maxOutputTokens': 800,
+            }
+          }),
+        ).timeout(const Duration(seconds: 15));
+
+        if (response.statusCode == 200) {
+          final jsonResponse = jsonDecode(response.body) as Map<String, dynamic>;
+          final candidates = jsonResponse['candidates'] as List<dynamic>?;
+          if (candidates != null && candidates.isNotEmpty) {
+            final parts = candidates[0]['content']['parts'] as List<dynamic>?;
+            if (parts != null && parts.isNotEmpty) {
+              rawResponseText = parts[0]['text'] as String? ?? '';
+            }
+          }
+        } else {
+          throw Exception('Gemini API HTTP ${response.statusCode}: ${response.body}');
+        }
+      }
+
+      if (rawResponseText.isNotEmpty) {
+        return ChatMessageModel(
+          id: 'msg_${DateTime.now().millisecondsSinceEpoch}',
+          sender: ChatSender.ai,
+          text: rawResponseText.trim(),
+          timestamp: DateTime.now(),
+          riskLevel: RiskLevel.safe,
+        );
+      } else {
+        throw Exception('Received empty text from AI model.');
+      }
+    } catch (e) {
+      debugPrint('Cyber Assistant LLM Error: $e');
+      final fallbackText = _generateChatFallbackText(userQuery);
+      return ChatMessageModel(
+        id: 'msg_${DateTime.now().millisecondsSinceEpoch}',
+        sender: ChatSender.ai,
+        text: '$fallbackText\n\n*(Error connecting to AI server: $e)*',
+        timestamp: DateTime.now(),
+        riskLevel: RiskLevel.medium,
+      );
+    }
+  }
+
+  String _generateChatFallbackText(String text) {
+    final lower = text.toLowerCase();
+    if (lower.contains('battery')) {
+      return '🔋 **BATTERY DRAIN ANALYSIS**\n\nHigh battery consumption in mobile apps is usually caused by background location tracking, active network sockets, or unoptimized wake locks.\n\n**Steps to resolve:**\n1. Go to **Permission Manager** in SecureShield X.\n2. Revoke background location and auto-start permissions for unused apps.\n3. Turn on Adaptive Battery in your Android Settings.';
+    } else if (lower.contains('phishing') || lower.contains('sms') || lower.contains('scam') || lower.contains('link')) {
+      return '💳 **PHISHING & SCAM SHIELD**\n\nPhishing messages often urge urgent action or promise unexpected rewards.\n\n**Safety Checklist:**\n- Never tap unverified links in SMS or messaging apps.\n- Verify sender identity through official channels.\n- Report fraud using the **Report Cyber Fraud** tool in SecureShield X.';
+    } else if (lower.contains('flashlight') || lower.contains('superflashlight')) {
+      return '🔍 **APP PRIVACY AUDIT: SuperFlashlight Ultra HD**\n\n**Risk Level:** HIGH\n- **Concerns:** Flashlight utility apps should only require Camera/Flashlight hardware permissions. SuperFlashlight Ultra HD requests access to Contacts, Precise GPS Location, and Background SMS.\n- **Recommendation:** Revoke sensitive permissions immediately or uninstall the application.';
+    } else {
+      return '🛡️ **SECURESHIELD AI ANALYSIS**\n\nRegarding your question: "$text"\n\nSecureShield X recommends keeping your Android OS updated, running regular malware scans, and reviewing app permissions periodically to maintain a strong security posture.';
+    }
+  }
+
   String _buildFraudComplaintPrompt({
     required String category,
     required String lossAmount,

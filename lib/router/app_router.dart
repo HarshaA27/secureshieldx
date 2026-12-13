@@ -21,7 +21,7 @@ GoRouter createRouter({
   required ThemeMode currentThemeMode,
 }) {
   return GoRouter(
-    initialLocation: RoutePaths.home,
+    initialLocation: RoutePaths.login,
     routes: [
       // Fullscreen routes (without bottom shell navigation)
       GoRoute(
@@ -336,6 +336,7 @@ GoRouter createRouter({
             builder: (context, state) => NotificationDetailScreen(
               onToggleTheme: onToggleTheme,
               currentThemeMode: currentThemeMode,
+              alertData: state.extra as Map<String, dynamic>?,
             ),
           ),
           GoRoute(

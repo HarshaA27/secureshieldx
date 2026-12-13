@@ -5,13 +5,15 @@ import '../core/data/mock_data.dart';
 import '../core/models/app_models.dart';
 import '../core/services/app_scanner_service.dart';
 import '../core/services/firestore_service.dart';
+import '../core/services/network_security_service.dart';
+import '../core/services/quarantine_service.dart';
+import '../core/services/security_state_service.dart';
 import '../core/theme/app_colors.dart';
 import '../core/widgets/custom_app_bar.dart';
 import '../core/widgets/custom_button.dart';
 import '../core/widgets/custom_card.dart';
 import '../core/widgets/risk_badge.dart';
 import '../router/route_paths.dart';
-import 'placeholder_screen.dart';
 
 /// 6. Home Dashboard Screen
 class HomeScreen extends StatelessWidget {
@@ -23,321 +25,381 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final securityState = SecurityStateService();
+    final networkService = NetworkSecurityService();
 
-    return StreamBuilder<List<ScanResultModel>>(
-      stream: FirestoreService().getScanHistoryStream(),
-      builder: (context, snapshot) {
-        final scanResult = (snapshot.hasData && snapshot.data!.isNotEmpty)
-            ? snapshot.data!.first
-            : MockData.lastScanResult;
-        final threats = scanResult.detectedThreats;
-        final topThreat = threats.isNotEmpty ? threats.first : null;
+    return AnimatedBuilder(
+      animation: Listenable.merge([securityState, networkService, QuarantineService(), AppScannerService()]),
+      builder: (context, _) {
+        return StreamBuilder<List<ScanResultModel>>(
+          stream: FirestoreService().getScanHistoryStream(),
+          builder: (context, snapshot) {
+            final firestoreLatest =
+                (snapshot.hasData && snapshot.data!.isNotEmpty) ? snapshot.data!.first : null;
+            final scanResult = securityState.latestScan ?? firestoreLatest ?? MockData.lastScanResult;
+            final threats = scanResult.detectedThreats;
+            final topThreat = threats.isNotEmpty ? threats.first : null;
+            final netAudit = networkService.lastAudit;
+            final criticalNetCount = netAudit?.criticalNetworksCount ??
+                MockData.sampleHarmfulNetworks
+                    .where((n) => n.riskLevel == RiskLevel.critical)
+                    .length;
+            final netScore = netAudit?.overallNetworkRiskScore ?? 93;
+            final logs = securityState.logs;
 
-        return Scaffold(
-          appBar: CustomAppBar(
-            title: 'SecureShield X',
-            subtitle: '2026 AI Mobile Security Engine',
-            showBackButton: false,
-            actions: [
-              IconButton(
-                onPressed: () => context.go(RoutePaths.notifications),
-                icon: const Icon(Icons.notifications_outlined),
-                tooltip: 'Alerts Feed',
-              ),
-              if (onToggleTheme != null)
-                IconButton(
-                  onPressed: onToggleTheme,
-                  icon: Icon(
-                    isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
-                    color: isDark ? AppColors.secondary : AppColors.primary,
+            return Scaffold(
+              appBar: CustomAppBar(
+                title: 'SecureShield X',
+                subtitle: '2026 AI Mobile Security Engine',
+                showBackButton: false,
+                actions: [
+                  IconButton(
+                    onPressed: () => context.go(RoutePaths.profile),
+                    icon: const Icon(Icons.account_circle_rounded, color: AppColors.secondary),
+                    tooltip: 'User Profile & Identity',
                   ),
-                  tooltip: 'Toggle Light/Dark Theme',
-                ),
-              const SizedBox(width: 8),
-            ],
-          ),
-          body: SingleChildScrollView(
-            padding: const EdgeInsets.all(20.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Security Score Hero Card
-                CustomCard(
-                  borderGradient: AppColors.primaryGradient,
-                  child: Column(
-                    children: [
-                      Row(
+                  IconButton(
+                    onPressed: () => context.go(RoutePaths.notifications),
+                    icon: Badge(
+                      isLabelVisible: securityState.unreadAlertsCount > 0,
+                      label: Text('${securityState.unreadAlertsCount}'),
+                      child: const Icon(Icons.notifications_outlined),
+                    ),
+                    tooltip: 'Alerts Feed',
+                  ),
+                  if (onToggleTheme != null)
+                    IconButton(
+                      onPressed: onToggleTheme,
+                      icon: Icon(
+                        isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+                        color: isDark ? AppColors.secondary : AppColors.primary,
+                      ),
+                      tooltip: 'Toggle Light/Dark Theme',
+                    ),
+                  const SizedBox(width: 8),
+                ],
+              ),
+              body: SingleChildScrollView(
+                padding: const EdgeInsets.all(20.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Security Score Hero Card
+                    CustomCard(
+                      borderGradient: AppColors.primaryGradient,
+                      child: Column(
                         children: [
-                          // Score Circular Meter
-                          Container(
-                            width: 76,
-                            height: 76,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: AppColors.primaryGradient,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: AppColors.primary.withAlpha(80),
-                                  blurRadius: 16,
-                                  spreadRadius: 2,
+                          Row(
+                            children: [
+                              Container(
+                                width: 76,
+                                height: 76,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  gradient: AppColors.primaryGradient,
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: AppColors.primary.withAlpha(80),
+                                      blurRadius: 16,
+                                      spreadRadius: 2,
+                                    ),
+                                  ],
                                 ),
-                              ],
+                                child: Center(
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Text(
+                                        '${scanResult.securityScore}',
+                                        style: const TextStyle(
+                                          fontSize: 26,
+                                          fontWeight: FontWeight.w900,
+                                          color: Colors.white,
+                                          height: 1,
+                                        ),
+                                      ),
+                                      const Text(
+                                        '/100',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: Colors.white70,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        RiskBadge(
+                                          level: (scanResult.criticalCount > 0)
+                                              ? RiskLevel.critical
+                                              : (scanResult.highCount > 0)
+                                                  ? RiskLevel.high
+                                                  : RiskLevel.safe,
+                                          size: RiskBadgeSize.small,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            '${scanResult.criticalCount + scanResult.highCount} Threats Pending',
+                                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                                  color: (scanResult.criticalCount + scanResult.highCount > 0)
+                                                      ? AppColors.riskHigh
+                                                      : AppColors.riskSafe,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      'Device Protection Rating',
+                                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      'Audited ${scanResult.totalAppsScanned} apps. ${scanResult.criticalCount} critical & ${scanResult.highCount} high risk apps.',
+                                      style: Theme.of(context).textTheme.bodySmall,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const Divider(height: 24),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: CustomButton(
+                                  text: 'Quick Scan (15s)',
+                                  variant: CustomButtonVariant.primary,
+                                  icon: const Icon(Icons.flash_on_rounded, size: 18),
+                                  onPressed: () => context.go(RoutePaths.scanProgress),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: CustomButton(
+                                  text: 'Scan Results',
+                                  variant: CustomButtonVariant.outline,
+                                  icon: const Icon(Icons.fact_check_rounded, size: 18),
+                                  onPressed: () => context.go(RoutePaths.scanResults),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    // Critical Network Harm Alert Card
+                    CustomCard(
+                      borderGradient: criticalNetCount > 0 ? AppColors.criticalGradient : null,
+                      child: InkWell(
+                        onTap: () => context.go(RoutePaths.networkSecurity),
+                        borderRadius: BorderRadius.circular(12),
+                        child: Row(
+                          children: [
+                            CircleAvatar(
+                              backgroundColor: criticalNetCount > 0
+                                  ? AppColors.riskCriticalBgLight
+                                  : AppColors.riskSafeBgLight,
+                              child: Icon(
+                                criticalNetCount > 0
+                                    ? Icons.wifi_tethering_error_rounded
+                                    : Icons.wifi_lock_rounded,
+                                color: criticalNetCount > 0 ? AppColors.riskCritical : AppColors.riskSafe,
+                              ),
                             ),
-                            child: Center(
+                            const SizedBox(width: 14),
+                            Expanded(
                               child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    '${scanResult.securityScore}',
-                                    style: const TextStyle(
-                                      fontSize: 26,
-                                      fontWeight: FontWeight.w900,
-                                      color: Colors.white,
-                                      height: 1,
-                                    ),
+                                    criticalNetCount > 0
+                                        ? '$criticalNetCount Critical-Risk Networks Detected'
+                                        : 'Network Transport Shielded',
+                                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                          fontWeight: FontWeight.bold,
+                                          color: criticalNetCount > 0
+                                              ? AppColors.riskCritical
+                                              : AppColors.riskSafe,
+                                        ),
                                   ),
-                                  const Text(
-                                    '/100',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: Colors.white70,
-                                      fontWeight: FontWeight.bold,
-                                    ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    'Network Harm Score: $netScore/100 • ${netAudit?.transportType ?? "Live Audit Ready"}',
+                                    style: Theme.of(context).textTheme.bodySmall,
                                   ),
                                 ],
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    RiskBadge(
-                                      level: (scanResult.criticalCount > 0)
-                                          ? RiskLevel.critical
-                                          : (scanResult.highCount > 0)
-                                              ? RiskLevel.high
-                                              : RiskLevel.safe,
-                                      size: RiskBadgeSize.small,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      '${scanResult.criticalCount + scanResult.highCount} Threats Pending',
-                                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                            color: (scanResult.criticalCount + scanResult.highCount > 0)
-                                                ? AppColors.riskHigh
-                                                : AppColors.riskSafe,
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  'Device Protection Rating',
-                                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  'Audited ${scanResult.totalAppsScanned} apps. ${scanResult.criticalCount} critical & ${scanResult.highCount} high risk apps.',
-                                  style: Theme.of(context).textTheme.bodySmall,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
+                            const SizedBox(width: 8),
+                            const Icon(Icons.chevron_right_rounded, color: AppColors.primary),
+                          ],
+                        ),
                       ),
-                      const Divider(height: 24),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: CustomButton(
-                              text: 'Quick Scan (15s)',
-                              variant: CustomButtonVariant.primary,
-                              icon: const Icon(Icons.flash_on_rounded, size: 18),
-                              onPressed: () => context.go(RoutePaths.scanProgress),
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    // High Risk Threat Warning Banner
+                    if (topThreat != null)
+                      CustomCard(
+                        borderGradient: AppColors.criticalGradient,
+                        child: Row(
+                          children: [
+                            const CircleAvatar(
+                              backgroundColor: AppColors.riskCriticalBgLight,
+                              child: Icon(Icons.warning_amber_rounded, color: AppColors.riskCritical),
                             ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: CustomButton(
-                              text: 'Scan Results',
-                              variant: CustomButtonVariant.outline,
-                              icon: const Icon(Icons.fact_check_rounded, size: 18),
-                              onPressed: () => context.go(RoutePaths.scanResults),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    topThreat.name,
+                                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                          fontWeight: FontWeight.bold,
+                                          color: AppColors.riskCritical,
+                                        ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    topThreat.threatDescription,
+                                    style: Theme.of(context).textTheme.bodySmall,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 8),
+                            TextButton(
+                              onPressed: () => context.go(RoutePaths.appDetails, extra: topThreat),
+                              child: const Text('Resolve', style: TextStyle(fontWeight: FontWeight.bold)),
+                            ),
+                          ],
+                        ),
                       ),
-                    ],
-                  ),
-                ),
 
-                const SizedBox(height: 20),
+                    const SizedBox(height: 24),
 
-                // High Risk Threat Warning Banner
-                if (topThreat != null)
-                  CustomCard(
-                    borderGradient: AppColors.criticalGradient,
-                    child: Row(
+                    // Feature Quick Hub Grid
+                    Text(
+                      'Security Management Hub',
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                    ),
+                    const SizedBox(height: 12),
+                    GridView.count(
+                      crossAxisCount: 2,
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      crossAxisSpacing: 12,
+                      mainAxisSpacing: 12,
+                      childAspectRatio: 1.35,
                       children: [
-                        const CircleAvatar(
-                          backgroundColor: AppColors.riskCriticalBgLight,
-                          child: Icon(Icons.warning_amber_rounded, color: AppColors.riskCritical),
+                        _buildHubCard(
+                          context,
+                          title: 'App Analysis',
+                          subtitle: '${scanResult.totalAppsScanned} Apps Monitored',
+                          icon: Icons.apps_rounded,
+                          color: AppColors.primary,
+                          onTap: () => context.go(RoutePaths.apps),
                         ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                topThreat.name,
-                                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                                      fontWeight: FontWeight.bold,
-                                      color: AppColors.riskCritical,
-                                    ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                topThreat.threatDescription,
-                                style: Theme.of(context).textTheme.bodySmall,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ],
-                          ),
+                        _buildHubCard(
+                          context,
+                          title: 'Permission Guard',
+                          subtitle: 'Camera & Mic Audit',
+                          icon: Icons.admin_panel_settings_rounded,
+                          color: AppColors.secondary,
+                          onTap: () => context.go(RoutePaths.permissionManager),
                         ),
-                        const SizedBox(width: 8),
-                        TextButton(
-                          onPressed: () => context.go(RoutePaths.appDetails, extra: topThreat),
-                          child: const Text('Resolve', style: TextStyle(fontWeight: FontWeight.bold)),
+                        _buildHubCard(
+                          context,
+                          title: 'AI Cyber Assistant',
+                          subtitle: 'Ask Security Queries',
+                          icon: Icons.auto_awesome_rounded,
+                          color: Colors.pinkAccent,
+                          onTap: () => context.go(RoutePaths.aiChat),
+                        ),
+                        _buildHubCard(
+                          context,
+                          title: 'Cyber Fraud Portal',
+                          subtitle: 'Report Scams & Phishing',
+                          icon: Icons.report_problem_rounded,
+                          color: AppColors.riskCritical,
+                          onTap: () => context.go(RoutePaths.fraudReporting),
                         ),
                       ],
                     ),
-                  ),
 
+                    const SizedBox(height: 24),
 
-            const SizedBox(height: 24),
+                    // Real-Time Activity Log
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Real-Time Security Log',
+                          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.bold,
+                              ),
+                        ),
+                        TextButton(
+                          onPressed: () => context.go(RoutePaths.threatHistory),
+                          child: const Text('View All'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
 
-            // Feature Quick Hub Grid
-            Text(
-              'Security Management Hub',
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-            ),
-            const SizedBox(height: 12),
-            GridView.count(
-              crossAxisCount: 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              crossAxisSpacing: 12,
-              mainAxisSpacing: 12,
-              childAspectRatio: 1.35,
-              children: [
-                _buildHubCard(
-                  context,
-                  title: 'App Analysis',
-                  subtitle: '128 Apps Monitored',
-                  icon: Icons.apps_rounded,
-                  color: AppColors.primary,
-                  onTap: () => context.go(RoutePaths.apps),
-                ),
-                _buildHubCard(
-                  context,
-                  title: 'Permission Guard',
-                  subtitle: 'Camera & Mic Audit',
-                  icon: Icons.admin_panel_settings_rounded,
-                  color: AppColors.secondary,
-                  onTap: () => context.go(RoutePaths.permissionManager),
-                ),
-                _buildHubCard(
-                  context,
-                  title: 'AI Cyber Assistant',
-                  subtitle: 'Ask Security Queries',
-                  icon: Icons.auto_awesome_rounded,
-                  color: Colors.pinkAccent,
-                  onTap: () => context.go(RoutePaths.aiChat),
-                ),
-                _buildHubCard(
-                  context,
-                  title: 'Cyber Fraud Portal',
-                  subtitle: 'Report Scams & Phishing',
-                  icon: Icons.report_problem_rounded,
-                  color: AppColors.riskCritical,
-                  onTap: () => context.go(RoutePaths.fraudReporting),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 24),
-
-            // Real-Time Activity Log
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Real-Time Security Log',
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
+                    CustomCard(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      child: Column(
+                        children: [
+                          for (int i = 0; i < logs.take(4).length; i++) ...[
+                            if (i > 0) const Divider(height: 20),
+                            _buildActivityItem(
+                              context,
+                              title: logs[i].title,
+                              subtitle: logs[i].subtitle,
+                              time: logs[i].relativeTime,
+                              icon: logs[i].icon,
+                              color: logs[i].color,
+                            ),
+                          ],
+                        ],
                       ),
-                ),
-                TextButton(
-                  onPressed: () => context.go(RoutePaths.threatHistory),
-                  child: const Text('View All'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
+                    ),
 
-            CustomCard(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              child: Column(
-                children: [
-                  _buildActivityItem(
-                    context,
-                    title: 'Background Network Socket Blocked',
-                    subtitle: 'Prevented outbound transmission to suspicious IP 192.168.1.102',
-                    time: '12m ago',
-                    icon: Icons.block_rounded,
-                    color: AppColors.riskCritical,
-                  ),
-                  const Divider(height: 20),
-                  _buildActivityItem(
-                    context,
-                    title: 'Virus Signatures Updated',
-                    subtitle: 'Downloaded 14,200 new malware definitions from Cloud Hub',
-                    time: '1h ago',
-                    icon: Icons.cloud_download_rounded,
-                    color: AppColors.secondary,
-                  ),
-                  const Divider(height: 20),
-                  _buildActivityItem(
-                    context,
-                    title: 'Automatic Heuristic Scan',
-                    subtitle: 'Scanned 4 newly installed APK packages. 0 viruses.',
-                    time: '3h ago',
-                    icon: Icons.verified_user_rounded,
-                    color: AppColors.riskSafe,
-                  ),
-                ],
+                    const SizedBox(height: 30),
+                  ],
+                ),
               ),
-            ),
-
-            const SizedBox(height: 30),
-          ],
-        ),
-      ),
+            );
+          },
+        );
+      },
     );
-  },
-);
   }
-
 
   Widget _buildHubCard(
     BuildContext context, {
@@ -447,9 +509,12 @@ class ScanProgressScreen extends StatefulWidget {
 class _ScanProgressScreenState extends State<ScanProgressScreen>
     with SingleTickerProviderStateMixin {
   late AnimationController _radarController;
-  int _scannedApps = 12;
-  double _progress = 0.1;
-  String _currentStepText = 'Auditing installed APK signatures & hash integrity...';
+  int _scannedApps = 0;
+  int _totalApps = 0;
+  double _progress = 0.05;
+  int _flaggedAppsCount = 0;
+  int _criticalNetworksFound = 0;
+  String _currentStepText = 'Initializing package inventory & network socket analyzer...';
   InstalledAppModel _currentApp = MockData.installedApps[0];
   Timer? _scanTimer;
 
@@ -466,24 +531,46 @@ class _ScanProgressScreenState extends State<ScanProgressScreen>
 
   void _startScanningAnimation() async {
     final realApps = await AppScannerService().scanInstalledApps(forceRefresh: true);
-    final total = realApps.isEmpty ? 1 : realApps.length;
+    final netAudit = await NetworkSecurityService().auditNetworks(scannedApps: realApps);
 
-    _scanTimer = Timer.periodic(const Duration(milliseconds: 100), (timer) async {
+    if (!mounted) return;
+    final total = realApps.isEmpty ? 1 : realApps.length;
+    // Target ~40 animation ticks (~3.6 seconds) regardless of whether phone has 10 or 300 apps
+    final int stepSize = (total / 35).ceil().clamp(1, 20);
+
+    setState(() {
+      _totalApps = total;
+      _scannedApps = 0;
+      _criticalNetworksFound = netAudit.criticalNetworksCount;
+    });
+
+    _scanTimer = Timer.periodic(const Duration(milliseconds: 90), (timer) async {
       if (!mounted) return;
       if (_scannedApps < total) {
-        setState(() {
-          _scannedApps += 1;
-          _progress = _scannedApps / total;
-          _currentApp = realApps[(_scannedApps - 1) % realApps.length];
+        final nextCount = (_scannedApps + stepSize).clamp(0, total);
+        final app = realApps[(nextCount - 1) % realApps.length];
+        final flaggedSoFar = realApps
+            .take(nextCount)
+            .where((a) =>
+                a.riskLevel == RiskLevel.critical ||
+                a.riskLevel == RiskLevel.high ||
+                a.networkRiskScore >= 75)
+            .length;
 
-          if (_progress < 0.3) {
-            _currentStepText = 'Scanning native Android packages & API levels...';
-          } else if (_progress < 0.6) {
-            _currentStepText = 'Auditing SMS, Camera & Location requested permissions...';
-          } else if (_progress < 0.9) {
-            _currentStepText = 'Evaluating risk scores & background network sockets...';
+        setState(() {
+          _scannedApps = nextCount;
+          _progress = _scannedApps / total;
+          _currentApp = app;
+          _flaggedAppsCount = flaggedSoFar;
+
+          if (_progress < 0.25) {
+            _currentStepText = 'Scanning all $total installed user & system packages...';
+          } else if (_progress < 0.55) {
+            _currentStepText = 'Auditing SMS, Camera, Mic & Accessibility permissions...';
+          } else if (_progress < 0.85) {
+            _currentStepText = 'Scoring cleartext HTTP & critical-risk harming networks...';
           } else {
-            _currentStepText = 'Finalizing 2026 AI heuristic threat summary...';
+            _currentStepText = 'Finalizing AI heuristic & network threat report...';
           }
         });
       } else {
@@ -495,8 +582,17 @@ class _ScanProgressScreenState extends State<ScanProgressScreen>
         final safes = realApps.where((a) => a.riskLevel == RiskLevel.safe).toList();
         final threats = [...criticals, ...highs];
 
-        int computedScore = 100 - (criticals.length * 25 + highs.length * 10 + mediums.length * 2);
+        if (SecurityStateService().autoQuarantineCritical) {
+          for (final crit in criticals) {
+            QuarantineService().quarantineApp(crit);
+          }
+        }
+
+        final networkPenalty = netAudit.criticalNetworksCount * 6;
+        int computedScore =
+            100 - (criticals.length * 18 + highs.length * 8 + mediums.length * 2 + networkPenalty);
         if (computedScore < 15) computedScore = 15;
+        if (computedScore > 100) computedScore = 100;
 
         final scanResult = ScanResultModel(
           scanTime: DateTime.now(),
@@ -509,15 +605,22 @@ class _ScanProgressScreenState extends State<ScanProgressScreen>
           securityScore: computedScore,
         );
 
-        await FirestoreService().saveScanResult(scanResult);
-        await FirestoreService().logSecurityAction(
-          title: 'Full System Scan Completed',
-          subtitle: 'Scanned $total packages. Detected ${threats.length} high/critical risk apps.',
-          category: 'HeuristicScan',
-          riskLevel: threats.isNotEmpty ? 'critical' : 'safe',
+        SecurityStateService().updateLatestScan(
+          scanResult,
+          allApps: realApps,
+          networkAudit: netAudit,
         );
 
-        Timer(const Duration(milliseconds: 400), () {
+        await FirestoreService().saveScanResult(scanResult);
+        await FirestoreService().logSecurityAction(
+          title: 'Full System & Network Scan Completed',
+          subtitle:
+              'Scanned $total installed apps, ${netAudit.criticalNetworksCount} critical harming networks flagged.',
+          category: 'HeuristicScan',
+          riskLevel: threats.isNotEmpty || netAudit.criticalNetworksCount > 0 ? 'critical' : 'safe',
+        );
+
+        Timer(const Duration(milliseconds: 350), () {
           if (mounted) {
             context.go(RoutePaths.scanResults);
           }
@@ -525,7 +628,6 @@ class _ScanProgressScreenState extends State<ScanProgressScreen>
       }
     });
   }
-
 
   @override
   void dispose() {
@@ -540,7 +642,7 @@ class _ScanProgressScreenState extends State<ScanProgressScreen>
 
     return Scaffold(
       appBar: CustomAppBar(
-        title: 'Deep System Scan',
+        title: 'Deep System & Network Scan',
         subtitle: 'Live Heuristic Engine Active',
         showBackButton: true,
         onBackPressed: () => context.go(RoutePaths.home),
@@ -551,12 +653,11 @@ class _ScanProgressScreenState extends State<ScanProgressScreen>
           children: [
             const Spacer(),
 
-            // Animated Radar Pulse
             RotationTransition(
               turns: _radarController,
               child: Container(
-                width: 180,
-                height: 180,
+                width: 170,
+                height: 170,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   gradient: AppColors.primaryGradient,
@@ -570,13 +671,13 @@ class _ScanProgressScreenState extends State<ScanProgressScreen>
                 ),
                 child: const Icon(
                   Icons.radar_rounded,
-                  size: 90,
+                  size: 86,
                   color: Colors.white,
                 ),
               ),
             ),
 
-            const SizedBox(height: 40),
+            const SizedBox(height: 32),
 
             Text(
               'Scanning System (${(_progress * 100).toInt()}%)',
@@ -593,9 +694,8 @@ class _ScanProgressScreenState extends State<ScanProgressScreen>
                   ),
             ),
 
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
 
-            // Progress Bar
             ClipRRect(
               borderRadius: BorderRadius.circular(8),
               child: LinearProgressIndicator(
@@ -606,7 +706,7 @@ class _ScanProgressScreenState extends State<ScanProgressScreen>
               ),
             ),
 
-            const SizedBox(height: 28),
+            const SizedBox(height: 20),
 
             // Currently Scanning App Card
             CustomCard(
@@ -628,24 +728,70 @@ class _ScanProgressScreenState extends State<ScanProgressScreen>
                           style: Theme.of(context).textTheme.titleSmall?.copyWith(
                                 fontWeight: FontWeight.bold,
                               ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          _currentApp.packageName,
+                          '${_currentApp.packageName} • Net Risk ${_currentApp.networkRiskScore}/100',
                           style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                 fontFamily: 'monospace',
-                                fontSize: 11,
+                                fontSize: 10,
                               ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ],
                     ),
                   ),
+                  const SizedBox(width: 8),
                   Text(
-                    '$_scannedApps/128',
+                    _totalApps > 0 ? '$_scannedApps/$_totalApps' : '...',
                     style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.secondary),
                   ),
                 ],
               ),
+            ),
+
+            const SizedBox(height: 12),
+
+            Row(
+              children: [
+                Expanded(
+                  child: CustomCard(
+                    padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.bug_report_rounded, size: 16, color: AppColors.riskHigh),
+                        const SizedBox(width: 6),
+                        Text(
+                          '$_flaggedAppsCount Flagged Apps',
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: CustomCard(
+                    padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.wifi_tethering_error_rounded,
+                            size: 16, color: AppColors.riskCritical),
+                        const SizedBox(width: 6),
+                        Text(
+                          '$_criticalNetworksFound Harming Nets',
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
 
             const Spacer(),
@@ -693,199 +839,453 @@ class FullScanScreen extends StatelessWidget {
 }
 
 /// 8. Scan Results Summary Screen
-class ScanResultsScreen extends StatelessWidget {
+class ScanResultsScreen extends StatefulWidget {
   final VoidCallback? onToggleTheme;
   final ThemeMode? currentThemeMode;
 
   const ScanResultsScreen({super.key, this.onToggleTheme, this.currentThemeMode});
 
   @override
+  State<ScanResultsScreen> createState() => _ScanResultsScreenState();
+}
+
+class _ScanResultsScreenState extends State<ScanResultsScreen> {
+  String _inventoryFilter = 'All';
+
+  @override
   Widget build(BuildContext context) {
-    final scannedApps = AppScannerService().cachedApps ?? MockData.installedApps;
-    final totalCount = scannedApps.length;
-    final criticalCount = scannedApps.where((a) => a.riskLevel == RiskLevel.critical).length;
-    final highCount = scannedApps.where((a) => a.riskLevel == RiskLevel.high).length;
-    final mediumCount = scannedApps.where((a) => a.riskLevel == RiskLevel.medium).length;
-    final safeCount = scannedApps.where((a) => a.riskLevel == RiskLevel.safe).length;
-    final threatsCount = criticalCount + highCount;
+    final scanner = AppScannerService();
+    final netService = NetworkSecurityService();
+    final quarantine = QuarantineService();
 
-    return Scaffold(
-      appBar: CustomAppBar(
-        title: 'Scan Summary',
-        subtitle: '$totalCount Apps Audited • $threatsCount Threats Flagged',
-        showBackButton: true,
-        onBackPressed: () => context.go(RoutePaths.home),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Result Header Banner
-            CustomCard(
-              borderGradient: AppColors.criticalGradient,
-              child: Row(
-                children: [
-                  Container(
-                    width: 54,
-                    height: 54,
-                    decoration: const BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: AppColors.criticalGradient,
-                    ),
-                    child: const Icon(Icons.gavel_rounded, color: Colors.white, size: 30),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Action Required: 3 High-Risk Threats',
-                          style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.riskCritical,
-                              ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Immediate quarantine or uninstallation recommended to prevent data theft.',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
+    return AnimatedBuilder(
+      animation: Listenable.merge([scanner, netService, quarantine]),
+      builder: (context, _) {
+        final scannedApps = scanner.cachedApps ?? MockData.installedApps;
+        final totalCount = scannedApps.length;
+        final mediumCount = scannedApps.where((a) => a.riskLevel == RiskLevel.medium).length;
+        final safeCount = scannedApps.where((a) => a.riskLevel == RiskLevel.safe).length;
+        final threats = scannedApps
+            .where((a) => a.riskLevel == RiskLevel.critical || a.riskLevel == RiskLevel.high)
+            .toList();
+        final threatsCount = threats.length;
 
-            const SizedBox(height: 20),
+        final harmfulNetworks = (netService.lastAudit?.detectedNetworks ?? MockData.sampleHarmfulNetworks)
+            .where((n) => n.riskLevel == RiskLevel.critical || n.riskLevel == RiskLevel.high)
+            .toList();
 
-            // Statistics Breakdown Grid
-            Row(
+        final filteredInventory = scannedApps.where((app) {
+          if (_inventoryFilter == 'Threats') {
+            return app.riskLevel == RiskLevel.critical || app.riskLevel == RiskLevel.high;
+          }
+          if (_inventoryFilter == 'Network Harm') {
+            return app.hasHarmfulNetworkBehavior;
+          }
+          if (_inventoryFilter == 'Safe') {
+            return app.riskLevel == RiskLevel.safe;
+          }
+          return true;
+        }).toList();
+
+        return Scaffold(
+          appBar: CustomAppBar(
+            title: 'Scan Summary',
+            subtitle: '$totalCount Apps Audited • $threatsCount Threats • ${harmfulNetworks.length} Harming Nets',
+            showBackButton: true,
+            onBackPressed: () => context.go(RoutePaths.home),
+          ),
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(20.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _buildStatBox(context, 'Total Scanned', '$totalCount', AppColors.primary),
-                const SizedBox(width: 10),
-                _buildStatBox(context, 'Safe Apps', '$safeCount', AppColors.riskSafe),
-                const SizedBox(width: 10),
-                _buildStatBox(context, 'Medium Risk', '$mediumCount', AppColors.riskMedium),
-                const SizedBox(width: 10),
-                _buildStatBox(context, 'Critical', '$threatsCount', AppColors.riskCritical),
-              ],
-            ),
-
-            const SizedBox(height: 24),
-
-            // Detected Threats List Header
-            Text(
-              'Detected Threats & Remediations',
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-            ),
-
-            const SizedBox(height: 12),
-
-            ListView.separated(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: (scannedApps.where((a) => a.riskLevel == RiskLevel.critical || a.riskLevel == RiskLevel.high).isNotEmpty)
-                  ? scannedApps.where((a) => a.riskLevel == RiskLevel.critical || a.riskLevel == RiskLevel.high).length
-                  : 2,
-              separatorBuilder: (context, index) => const SizedBox(height: 12),
-              itemBuilder: (context, index) {
-                final threatApps = scannedApps.where((a) => a.riskLevel == RiskLevel.critical || a.riskLevel == RiskLevel.high).toList();
-                final app = threatApps.isNotEmpty ? threatApps[index] : MockData.installedApps[index];
-                return CustomCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                // Result Header Banner
+                CustomCard(
+                  borderGradient:
+                      threatsCount > 0 ? AppColors.criticalGradient : AppColors.safeGradient,
+                  child: Row(
                     children: [
-                      Row(
-                        children: [
-                          Icon(app.icon, color: AppColors.primary, size: 28),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  app.name,
-                                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                ),
-                                Text(
-                                  app.packageName,
-                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                        fontFamily: 'monospace',
-                                        fontSize: 11,
-                                      ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          RiskBadge(level: app.riskLevel),
-                        ],
+                      Container(
+                        width: 54,
+                        height: 54,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: threatsCount > 0
+                              ? AppColors.criticalGradient
+                              : AppColors.safeGradient,
+                        ),
+                        child: Icon(
+                          threatsCount > 0 ? Icons.gavel_rounded : Icons.verified_user_rounded,
+                          color: Colors.white,
+                          size: 30,
+                        ),
                       ),
-                      const SizedBox(height: 10),
-                      Text(
-                        app.threatDescription,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                      const SizedBox(height: 14),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: CustomButton(
-                              text: 'Inspect Details',
-                              variant: CustomButtonVariant.outline,
-                              onPressed: () => context.go(RoutePaths.appDetails),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: CustomButton(
-                              text: 'Uninstall Threat',
-                              variant: CustomButtonVariant.critical,
-                              onPressed: () {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text('Removed ${app.name} safely!'),
-                                    duration: const Duration(seconds: 2),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              threatsCount > 0
+                                  ? 'Action Required: $threatsCount High-Risk Threats'
+                                  : 'Device Verified: 0 Critical Threats',
+                              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                    color: threatsCount > 0
+                                        ? AppColors.riskCritical
+                                        : AppColors.riskSafe,
                                   ),
-                                );
-                              },
                             ),
-                          ),
-                        ],
+                            const SizedBox(height: 4),
+                            Text(
+                              threatsCount > 0
+                                  ? 'Quarantine or uninstall flagged apps and block critical harming networks.'
+                                  : 'All scanned packages passed heuristic inspection.',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
-                );
-              },
-            ),
+                ),
 
-            const SizedBox(height: 24),
+                const SizedBox(height: 20),
 
-            CustomButton(
-              text: 'Resolve All Threats (One-Tap Fix)',
-              variant: CustomButtonVariant.primary,
-              icon: const Icon(Icons.auto_fix_high_rounded),
-              onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('All 3 threats isolated and resolved! Device Score: 100/100'),
-                    duration: Duration(seconds: 3),
+                // Statistics Breakdown Grid
+                Row(
+                  children: [
+                    _buildStatBox(context, 'Total Scanned', '$totalCount', AppColors.primary),
+                    const SizedBox(width: 10),
+                    _buildStatBox(context, 'Safe Apps', '$safeCount', AppColors.riskSafe),
+                    const SizedBox(width: 10),
+                    _buildStatBox(context, 'Medium Risk', '$mediumCount', AppColors.riskMedium),
+                    const SizedBox(width: 10),
+                    _buildStatBox(context, 'Critical', '$threatsCount', AppColors.riskCritical),
+                  ],
+                ),
+
+                const SizedBox(height: 24),
+
+                // Critical-Score Harming Networks Section
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Critical-Score Harming Networks (${harmfulNetworks.length})',
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                    ),
+                    TextButton(
+                      onPressed: () => context.go(RoutePaths.networkSecurity),
+                      child: const Text('Network Shield'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                ...harmfulNetworks.take(3).map(
+                      (net) => Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: CustomCard(
+                          padding: const EdgeInsets.all(14),
+                          borderGradient: net.isBlocked ? null : AppColors.criticalGradient,
+                          child: Row(
+                            children: [
+                              CircleAvatar(
+                                backgroundColor: net.isBlocked
+                                    ? AppColors.riskSafeBgLight
+                                    : AppColors.riskCriticalBgLight,
+                                child: Icon(
+                                  net.isBlocked
+                                      ? Icons.shield_rounded
+                                      : Icons.wifi_tethering_error_rounded,
+                                  color: net.isBlocked ? AppColors.riskSafe : AppColors.riskCritical,
+                                  size: 20,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      net.networkName,
+                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                    ),
+                                    Text(
+                                      '${net.networkType} • Score ${net.riskScore}/100',
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        color: AppColors.riskCritical,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    Text(
+                                      net.threatSummary,
+                                      style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11),
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              TextButton(
+                                onPressed: () {
+                                  netService.toggleBlockNetwork(net.id);
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        net.isBlocked
+                                            ? 'Unblocked ${net.networkName}'
+                                            : 'Blocked & flagged ${net.networkName}',
+                                      ),
+                                    ),
+                                  );
+                                },
+                                child: Text(net.isBlocked ? 'Blocked' : 'Block'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+
+                const SizedBox(height: 20),
+
+                // Detected Threats List Header
+                Text(
+                  'Detected Threats & Remediations',
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                ),
+
+                const SizedBox(height: 12),
+
+                if (threats.isEmpty)
+                  const CustomCard(
+                    child: Row(
+                      children: [
+                        Icon(Icons.verified_user_rounded, color: AppColors.riskSafe),
+                        SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            'No critical or high-risk applications remaining on your device.',
+                            style: TextStyle(fontSize: 12),
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  ListView.separated(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: threats.length,
+                    separatorBuilder: (context, index) => const SizedBox(height: 12),
+                    itemBuilder: (context, index) {
+                      final app = threats[index];
+                      final isQuarantined = quarantine.isQuarantined(app.packageName);
+                      return CustomCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(app.icon, color: AppColors.primary, size: 28),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        app.name,
+                                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                      ),
+                                      Text(
+                                        '${app.packageName} • Net Score ${app.networkRiskScore}/100',
+                                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                              fontFamily: 'monospace',
+                                              fontSize: 10,
+                                            ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                RiskBadge(
+                                  level: app.riskLevel,
+                                  customLabel: isQuarantined ? 'Quarantined' : null,
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              app.threatDescription,
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                            const SizedBox(height: 14),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: CustomButton(
+                                    text: 'Inspect Details',
+                                    variant: CustomButtonVariant.outline,
+                                    onPressed: () => context.go(RoutePaths.appDetails, extra: app),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: CustomButton(
+                                    text: 'Uninstall Threat',
+                                    variant: CustomButtonVariant.critical,
+                                    onPressed: () async {
+                                      await scanner.uninstallApp(app.packageName);
+                                      SecurityStateService().recalculateScoreAfterMitigation(
+                                        scanner.cachedApps ?? MockData.installedApps,
+                                      );
+                                      if (!context.mounted) return;
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content: Text('Removed ${app.name} from scanned apps!'),
+                                          duration: const Duration(seconds: 2),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      );
+                    },
                   ),
-                );
-                context.go(RoutePaths.home);
-              },
-            ),
 
-            const SizedBox(height: 30),
-          ],
-        ),
-      ),
+                const SizedBox(height: 24),
+
+                if (threats.isNotEmpty)
+                  CustomButton(
+                    text: 'Resolve All Threats (One-Tap Fix)',
+                    variant: CustomButtonVariant.primary,
+                    icon: const Icon(Icons.auto_fix_high_rounded),
+                    onPressed: () {
+                      for (final t in threats) {
+                        quarantine.quarantineApp(t);
+                      }
+                      for (final net in harmfulNetworks) {
+                        if (!net.isBlocked) netService.toggleBlockNetwork(net.id);
+                      }
+                      SecurityStateService().recalculateScoreAfterMitigation(scannedApps);
+                      SecurityStateService().addLog(
+                        title: 'One-Tap Threat Isolation Executed',
+                        subtitle: 'Quarantined ${threats.length} threats and blocked ${harmfulNetworks.length} networks.',
+                        icon: Icons.auto_fix_high_rounded,
+                        color: AppColors.riskSafe,
+                      );
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            'Isolated ${threats.length} threats & blocked ${harmfulNetworks.length} harmful networks!',
+                          ),
+                          duration: const Duration(seconds: 3),
+                        ),
+                      );
+                      context.go(RoutePaths.home);
+                    },
+                  ),
+
+                const SizedBox(height: 28),
+
+                // All Scanned Installed Apps Breakdown
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'All Scanned Apps ($totalCount)',
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                    ),
+                    TextButton(
+                      onPressed: () => context.go(RoutePaths.apps),
+                      child: const Text('Full Inventory'),
+                    ),
+                  ],
+                ),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: ['All', 'Threats', 'Network Harm', 'Safe'].map((filter) {
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 8.0),
+                        child: ChoiceChip(
+                          label: Text(filter, style: const TextStyle(fontSize: 11)),
+                          selected: _inventoryFilter == filter,
+                          onSelected: (sel) {
+                            if (sel) setState(() => _inventoryFilter = filter);
+                          },
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                ListView.separated(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: filteredInventory.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  itemBuilder: (context, index) {
+                    final app = filteredInventory[index];
+                    return CustomCard(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      child: InkWell(
+                        onTap: () => context.go(RoutePaths.appDetails, extra: app),
+                        child: Row(
+                          children: [
+                            Icon(app.icon, size: 22, color: AppColors.primary),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    app.name,
+                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  Text(
+                                    'App Risk ${app.riskScore}/100 • Net Risk ${app.networkRiskScore}/100 • ${app.networkUsage}',
+                                    style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 10),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            RiskBadge(
+                              level: app.riskLevel,
+                              size: RiskBadgeSize.small,
+                              customLabel: '${app.riskLevel.name.toUpperCase()} ${app.riskScore}',
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+
+                const SizedBox(height: 30),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -926,10 +1326,141 @@ class ScheduledScansScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SecureShieldPlaceholderScreen(
-      screenInfo: RoutePaths.getScreenByPath(RoutePaths.scheduledScans),
-      onToggleTheme: onToggleTheme,
-      currentThemeMode: currentThemeMode,
+    final state = SecurityStateService();
+
+    return AnimatedBuilder(
+      animation: state,
+      builder: (context, _) {
+        final formattedTime = state.scheduledTime.format(context);
+
+        return Scaffold(
+          appBar: CustomAppBar(
+            title: 'Scheduled Scans Manager',
+            subtitle: 'Automated Background Malware & Network Audits',
+            showBackButton: true,
+            onBackPressed: () => context.go(RoutePaths.home),
+          ),
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                CustomCard(
+                  borderGradient: state.scheduledScanEnabled ? AppColors.primaryGradient : null,
+                  child: SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text(
+                      'Automated Scheduled Scanning',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                    ),
+                    subtitle: Text(
+                      state.scheduledScanEnabled
+                          ? 'Next audit: ${state.scheduledFrequency} at $formattedTime'
+                          : 'Scheduled background audits paused',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    value: state.scheduledScanEnabled,
+                    activeThumbColor: AppColors.primary,
+                    onChanged: (val) => state.updateSettings(() => state.scheduledScanEnabled = val),
+                  ),
+                ),
+
+                const SizedBox(height: 20),
+
+                Text(
+                  'Scan Frequency',
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  children: ['Every 12 Hours', 'Daily', 'Weekly'].map((freq) {
+                    return ChoiceChip(
+                      label: Text(freq),
+                      selected: state.scheduledFrequency == freq,
+                      onSelected: (sel) {
+                        if (sel) state.updateSettings(() => state.scheduledFrequency = freq);
+                      },
+                    );
+                  }).toList(),
+                ),
+
+                const SizedBox(height: 20),
+
+                CustomCard(
+                  child: Column(
+                    children: [
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.access_time_rounded, color: AppColors.primary),
+                        title: const Text('Preferred Audit Window',
+                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                        subtitle: Text('Runs automatically at $formattedTime'),
+                        trailing: TextButton(
+                          onPressed: () async {
+                            final picked = await showTimePicker(
+                              context: context,
+                              initialTime: state.scheduledTime,
+                            );
+                            if (picked != null) {
+                              state.updateSettings(() => state.scheduledTime = picked);
+                            }
+                          },
+                          child: const Text('Change'),
+                        ),
+                      ),
+                      const Divider(),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Wi-Fi Only Cloud Hash Sync',
+                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                        subtitle: const Text('Avoid mobile data usage during signature updates',
+                            style: TextStyle(fontSize: 11)),
+                        value: state.scanOnlyOnWifi,
+                        activeThumbColor: AppColors.primary,
+                        onChanged: (val) => state.updateSettings(() => state.scanOnlyOnWifi = val),
+                      ),
+                      const Divider(),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Run Only While Charging',
+                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                        subtitle: const Text('Preserve battery during deep APK inspections',
+                            style: TextStyle(fontSize: 11)),
+                        value: state.scanOnlyWhileCharging,
+                        activeThumbColor: AppColors.primary,
+                        onChanged: (val) =>
+                            state.updateSettings(() => state.scanOnlyWhileCharging = val),
+                      ),
+                      const Divider(),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Include Critical Network & DNS Audit',
+                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                        subtitle: const Text('Scan Wi-Fi encryption & cleartext HTTP sockets',
+                            style: TextStyle(fontSize: 11)),
+                        value: state.includeNetworkAuditInSchedule,
+                        activeThumbColor: AppColors.primary,
+                        onChanged: (val) =>
+                            state.updateSettings(() => state.includeNetworkAuditInSchedule = val),
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 24),
+
+                CustomButton(
+                  text: 'Run Scheduled Scan Now',
+                  variant: CustomButtonVariant.primary,
+                  icon: const Icon(Icons.play_arrow_rounded),
+                  onPressed: () => context.go(RoutePaths.scanProgress),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

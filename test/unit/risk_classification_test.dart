@@ -3,6 +3,7 @@ import 'package:secureshieldx/core/services/app_scanner_service.dart';
 import 'package:secureshieldx/core/widgets/risk_badge.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   group('Risk Classification Engine Unit Tests', () {
     late AppScannerService scannerService;
 

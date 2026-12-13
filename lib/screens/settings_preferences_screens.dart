@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import '../core/data/mock_data.dart';
+import '../core/services/security_state_service.dart';
 import '../core/theme/app_colors.dart';
 import '../core/widgets/custom_app_bar.dart';
 import '../core/widgets/custom_button.dart';
@@ -9,7 +11,6 @@ import '../core/widgets/risk_badge.dart';
 import '../router/route_paths.dart';
 import '../core/config/env_config.dart';
 import '../core/services/llm_risk_explanation_service.dart';
-import 'placeholder_screen.dart';
 
 
 /// 5. Settings Overview Screen
@@ -81,12 +82,20 @@ class _SettingsOverviewScreenState extends State<SettingsOverviewScreen> {
             const SizedBox(height: 24),
 
             // Section 1: Security & Protection Rules
-            _buildSectionTitle(context, 'Security Engine & Rules'),
+            _buildSectionTitle(context, 'Account & Protection Rules'),
             const SizedBox(height: 10),
             CustomCard(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: Column(
                 children: [
+                  _buildSettingTile(
+                    context,
+                    title: 'User Profile & Account Identity',
+                    subtitle: 'Manage profile, emergency contacts & subscription',
+                    icon: Icons.person_rounded,
+                    onTap: () => context.go(RoutePaths.profile),
+                  ),
+                  const Divider(height: 1),
                   _buildSettingTile(
                     context,
                     title: 'Auto-Protection Rules',
@@ -613,10 +622,84 @@ class SecurityRulesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SecureShieldPlaceholderScreen(
-      screenInfo: RoutePaths.getScreenByPath(RoutePaths.securityRules),
-      onToggleTheme: onToggleTheme,
-      currentThemeMode: currentThemeMode,
+    final state = SecurityStateService();
+
+    return AnimatedBuilder(
+      animation: state,
+      builder: (context, _) {
+        return Scaffold(
+          appBar: CustomAppBar(
+            title: 'Auto-Protection Rules',
+            subtitle: 'Real-Time Malware, Network & OTP Guard Policies',
+            showBackButton: true,
+            onBackPressed: () => context.go(RoutePaths.settings),
+          ),
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              children: [
+                CustomCard(
+                  child: Column(
+                    children: [
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Auto-Quarantine Critical Threats',
+                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                        subtitle: const Text(
+                            'Automatically isolate apps scoring >= 75 during system scans',
+                            style: TextStyle(fontSize: 11)),
+                        value: state.autoQuarantineCritical,
+                        activeThumbColor: AppColors.primary,
+                        onChanged: (val) =>
+                            state.updateSettings(() => state.autoQuarantineCritical = val),
+                      ),
+                      const Divider(),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Flag Cleartext HTTP Apps on Public Wi-Fi',
+                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                        subtitle: const Text(
+                            'Elevate network harm score when apps permit unencrypted HTTP',
+                            style: TextStyle(fontSize: 11)),
+                        value: state.blockCleartextAppsOnPublicWifi,
+                        activeThumbColor: AppColors.primary,
+                        onChanged: (val) =>
+                            state.updateSettings(() => state.blockCleartextAppsOnPublicWifi = val),
+                      ),
+                      const Divider(),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Real-Time Sideloaded APK Guard',
+                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                        subtitle: const Text(
+                            'Inspect packages installed outside Google Play Store',
+                            style: TextStyle(fontSize: 11)),
+                        value: state.realTimeApkInstallGuard,
+                        activeThumbColor: AppColors.primary,
+                        onChanged: (val) =>
+                            state.updateSettings(() => state.realTimeApkInstallGuard = val),
+                      ),
+                      const Divider(),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Banking SMS & OTP Interception Shield',
+                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                        subtitle: const Text(
+                            'Highlight any app requesting READ_SMS or RECEIVE_SMS',
+                            style: TextStyle(fontSize: 11)),
+                        value: state.smsOtpShieldEnabled,
+                        activeThumbColor: AppColors.primary,
+                        onChanged: (val) =>
+                            state.updateSettings(() => state.smsOtpShieldEnabled = val),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -629,10 +712,75 @@ class PrivacyPreferencesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SecureShieldPlaceholderScreen(
-      screenInfo: RoutePaths.getScreenByPath(RoutePaths.privacyPreferences),
-      onToggleTheme: onToggleTheme,
-      currentThemeMode: currentThemeMode,
+    final state = SecurityStateService();
+
+    return AnimatedBuilder(
+      animation: state,
+      builder: (context, _) {
+        return Scaffold(
+          appBar: CustomAppBar(
+            title: 'Data & Privacy Controls',
+            subtitle: 'Telemetry, Cloud Hashing & Local Audit Storage',
+            showBackButton: true,
+            onBackPressed: () => context.go(RoutePaths.settings),
+          ),
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: CustomCard(
+              child: Column(
+                children: [
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Anonymous Threat Telemetry',
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                    subtitle: const Text('Share anonymized malware indicators to improve detection',
+                        style: TextStyle(fontSize: 11)),
+                    value: state.shareAnonymousThreatTelemetry,
+                    activeThumbColor: AppColors.primary,
+                    onChanged: (val) =>
+                        state.updateSettings(() => state.shareAnonymousThreatTelemetry = val),
+                  ),
+                  const Divider(),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Cloud Package Signature Lookup',
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                    subtitle: const Text('Verify APK hashes against cloud intelligence feeds',
+                        style: TextStyle(fontSize: 11)),
+                    value: state.cloudHashLookup,
+                    activeThumbColor: AppColors.primary,
+                    onChanged: (val) => state.updateSettings(() => state.cloudHashLookup = val),
+                  ),
+                  const Divider(),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Persist Scan History Locally',
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                    subtitle: const Text('Keep historical device & network scan audits on-device',
+                        style: TextStyle(fontSize: 11)),
+                    value: state.storeLocalScanHistory,
+                    activeThumbColor: AppColors.primary,
+                    onChanged: (val) =>
+                        state.updateSettings(() => state.storeLocalScanHistory = val),
+                  ),
+                  const Divider(),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Mask Personal Identifiers in Exported Logs',
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                    subtitle: const Text('Redact local IP and account IDs in exported CSV reports',
+                        style: TextStyle(fontSize: 11)),
+                    value: state.maskSensitiveIdentifiersInLogs,
+                    activeThumbColor: AppColors.primary,
+                    onChanged: (val) =>
+                        state.updateSettings(() => state.maskSensitiveIdentifiersInLogs = val),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -645,10 +793,80 @@ class NotificationSettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SecureShieldPlaceholderScreen(
-      screenInfo: RoutePaths.getScreenByPath(RoutePaths.notificationSettings),
-      onToggleTheme: onToggleTheme,
-      currentThemeMode: currentThemeMode,
+    final state = SecurityStateService();
+
+    return AnimatedBuilder(
+      animation: state,
+      builder: (context, _) {
+        return Scaffold(
+          appBar: CustomAppBar(
+            title: 'Alert Channels & Push',
+            subtitle: 'Customize Security Push Notifications & Sound',
+            showBackButton: true,
+            onBackPressed: () => context.go(RoutePaths.settings),
+          ),
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: CustomCard(
+              child: Column(
+                children: [
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Critical Malware Push Alerts',
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                    subtitle: const Text('Immediate alert when critical risk apps are detected',
+                        style: TextStyle(fontSize: 11)),
+                    value: state.pushCriticalThreats,
+                    activeThumbColor: AppColors.primary,
+                    onChanged: (val) => state.updateSettings(() => state.pushCriticalThreats = val),
+                  ),
+                  const Divider(),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Harmful Network & Rogue Wi-Fi Alerts',
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                    subtitle: const Text('Warn on open Wi-Fi, proxy MITM, or cleartext sockets',
+                        style: TextStyle(fontSize: 11)),
+                    value: state.pushNetworkWarnings,
+                    activeThumbColor: AppColors.primary,
+                    onChanged: (val) => state.updateSettings(() => state.pushNetworkWarnings = val),
+                  ),
+                  const Divider(),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Permission Abuse Alerts',
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                    subtitle: const Text('Alert when camera, mic, or SMS is accessed silently',
+                        style: TextStyle(fontSize: 11)),
+                    value: state.pushPermissionAlerts,
+                    activeThumbColor: AppColors.primary,
+                    onChanged: (val) =>
+                        state.updateSettings(() => state.pushPermissionAlerts = val),
+                  ),
+                  const Divider(),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Audible Alert Chime',
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                    value: state.soundAlertsEnabled,
+                    activeThumbColor: AppColors.primary,
+                    onChanged: (val) => state.updateSettings(() => state.soundAlertsEnabled = val),
+                  ),
+                  const Divider(),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Weekly Email Security Digest',
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                    value: state.weeklyDigestEmail,
+                    activeThumbColor: AppColors.primary,
+                    onChanged: (val) => state.updateSettings(() => state.weeklyDigestEmail = val),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -665,6 +883,7 @@ class ScannerSensitivityScreen extends StatefulWidget {
 
 class _ScannerSensitivityScreenState extends State<ScannerSensitivityScreen> {
   final TextEditingController _apiKeyController = TextEditingController();
+  late final TextEditingController _modelController;
   String _selectedProvider = EnvConfig.llmProvider;
   String _selectedModel = EnvConfig.llmModel;
   bool _obscureKey = true;
@@ -676,11 +895,13 @@ class _ScannerSensitivityScreenState extends State<ScannerSensitivityScreen> {
   void initState() {
     super.initState();
     _apiKeyController.text = EnvConfig.llmApiKey;
+    _modelController = TextEditingController(text: _selectedModel);
   }
 
   @override
   void dispose() {
     _apiKeyController.dispose();
+    _modelController.dispose();
     super.dispose();
   }
 
@@ -809,6 +1030,7 @@ class _ScannerSensitivityScreenState extends State<ScannerSensitivityScreen> {
                             setState(() {
                               _selectedProvider = val;
                               _selectedModel = val == 'gemini' ? 'gemini-1.5-flash' : 'gpt-4o-mini';
+                              _modelController.text = _selectedModel;
                             });
                           }
                         },
@@ -821,7 +1043,7 @@ class _ScannerSensitivityScreenState extends State<ScannerSensitivityScreen> {
                   // Model Selection Input
                   TextField(
                     onChanged: (val) => _selectedModel = val.trim(),
-                    controller: TextEditingController(text: _selectedModel),
+                    controller: _modelController,
                     decoration: const InputDecoration(
                       labelText: 'LLM Model Name',
                       hintText: 'gemini-1.5-flash, gpt-4o-mini, etc.',
@@ -953,18 +1175,107 @@ class _ScannerSensitivityScreenState extends State<ScannerSensitivityScreen> {
 }
 
 
-class BackupRestoreScreen extends StatelessWidget {
+class BackupRestoreScreen extends StatefulWidget {
   final VoidCallback? onToggleTheme;
   final ThemeMode? currentThemeMode;
 
   const BackupRestoreScreen({super.key, this.onToggleTheme, this.currentThemeMode});
 
   @override
+  State<BackupRestoreScreen> createState() => _BackupRestoreScreenState();
+}
+
+class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
+  final TextEditingController _jsonController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _jsonController.text = SecurityStateService().exportConfigJson();
+  }
+
+  @override
+  void dispose() {
+    _jsonController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return SecureShieldPlaceholderScreen(
-      screenInfo: RoutePaths.getScreenByPath(RoutePaths.backupRestore),
-      onToggleTheme: onToggleTheme,
-      currentThemeMode: currentThemeMode,
+    final state = SecurityStateService();
+
+    return Scaffold(
+      appBar: CustomAppBar(
+        title: 'Security Config Backup',
+        subtitle: 'Export & Restore Rules, Schedules & Alert Preferences',
+        showBackButton: true,
+        onBackPressed: () => context.go(RoutePaths.settings),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            CustomCard(
+              borderGradient: AppColors.primaryGradient,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Configuration JSON Snapshot',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _jsonController,
+                    maxLines: 12,
+                    style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
+                    decoration: const InputDecoration(
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: CustomButton(
+                          text: 'Copy Backup JSON',
+                          variant: CustomButtonVariant.primary,
+                          icon: const Icon(Icons.copy_rounded, size: 16),
+                          onPressed: () {
+                            final json = state.exportConfigJson();
+                            _jsonController.text = json;
+                            Clipboard.setData(ClipboardData(text: json));
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Security configuration copied!')),
+                            );
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: CustomButton(
+                          text: 'Restore JSON',
+                          variant: CustomButtonVariant.outline,
+                          icon: const Icon(Icons.restore_rounded, size: 16),
+                          onPressed: () {
+                            final ok = state.importConfigJson(_jsonController.text);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(ok
+                                    ? 'Configuration restored successfully!'
+                                    : 'Invalid JSON configuration format.'),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -36,6 +36,17 @@ class InstalledAppModel {
   final bool isQuarantined;
   final DateTime installDate;
 
+  // Extended realistic app & network risk telemetry
+  final int networkRiskScore; // 0 (Safe) to 100 (Critical network harm)
+  final RiskLevel networkRiskLevel;
+  final bool allowsCleartextTraffic;
+  final bool isSideloaded;
+  final bool isSystemApp;
+  final String installerSource;
+  final List<String> networkFindings;
+  final int rxBytes;
+  final int txBytes;
+
   const InstalledAppModel({
     required this.id,
     required this.name,
@@ -52,6 +63,137 @@ class InstalledAppModel {
     required this.threatDescription,
     this.isQuarantined = false,
     required this.installDate,
+    this.networkRiskScore = 0,
+    this.networkRiskLevel = RiskLevel.safe,
+    this.allowsCleartextTraffic = false,
+    this.isSideloaded = false,
+    this.isSystemApp = false,
+    this.installerSource = 'Google Play Store',
+    this.networkFindings = const [],
+    this.rxBytes = 0,
+    this.txBytes = 0,
+  });
+
+  bool get hasHarmfulNetworkBehavior =>
+      networkRiskLevel == RiskLevel.critical ||
+      networkRiskLevel == RiskLevel.high ||
+      networkRiskScore >= 50;
+}
+
+class HarmfulNetworkModel {
+  final String id;
+  final String networkName;
+  final String networkType; // Wi-Fi, Hotspot, DNS, Proxy, Endpoint
+  final String ipOrBssid;
+  final String encryptionType;
+  final int riskScore; // 0-100 (Critical >= 75)
+  final RiskLevel riskLevel;
+  final List<String> harmIndicators;
+  final String threatSummary;
+  final bool isBlocked;
+  final bool isActiveConnection;
+
+  const HarmfulNetworkModel({
+    required this.id,
+    required this.networkName,
+    required this.networkType,
+    required this.ipOrBssid,
+    required this.encryptionType,
+    required this.riskScore,
+    required this.riskLevel,
+    required this.harmIndicators,
+    required this.threatSummary,
+    this.isBlocked = false,
+    this.isActiveConnection = false,
+  });
+
+  HarmfulNetworkModel copyWith({bool? isBlocked}) {
+    return HarmfulNetworkModel(
+      id: id,
+      networkName: networkName,
+      networkType: networkType,
+      ipOrBssid: ipOrBssid,
+      encryptionType: encryptionType,
+      riskScore: riskScore,
+      riskLevel: riskLevel,
+      harmIndicators: harmIndicators,
+      threatSummary: threatSummary,
+      isBlocked: isBlocked ?? this.isBlocked,
+      isActiveConnection: isActiveConnection,
+    );
+  }
+}
+
+class NetworkAuditResult {
+  final DateTime auditedAt;
+  final bool isConnected;
+  final String transportType;
+  final String ssid;
+  final bool isVpnActive;
+  final bool isValidated;
+  final bool isCaptivePortal;
+  final bool privateDnsActive;
+  final String? privateDnsServer;
+  final List<String> dnsServers;
+  final String? httpProxy;
+  final String localIp;
+  final String interfaceName;
+  final int overallNetworkRiskScore; // 0-100 (100 = critical harm)
+  final RiskLevel overallRiskLevel;
+  final List<HarmfulNetworkModel> detectedNetworks;
+  final List<String> securityRecommendations;
+
+  const NetworkAuditResult({
+    required this.auditedAt,
+    required this.isConnected,
+    required this.transportType,
+    required this.ssid,
+    required this.isVpnActive,
+    required this.isValidated,
+    required this.isCaptivePortal,
+    required this.privateDnsActive,
+    this.privateDnsServer,
+    required this.dnsServers,
+    this.httpProxy,
+    required this.localIp,
+    required this.interfaceName,
+    required this.overallNetworkRiskScore,
+    required this.overallRiskLevel,
+    required this.detectedNetworks,
+    required this.securityRecommendations,
+  });
+
+  int get criticalNetworksCount =>
+      detectedNetworks.where((n) => !n.isBlocked && n.riskLevel == RiskLevel.critical).length;
+}
+
+class DeviceHealthAuditResult {
+  final String model;
+  final String manufacturer;
+  final String osVersion;
+  final int sdkInt;
+  final String securityPatch;
+  final String buildTags;
+  final bool isTestKeys;
+  final bool hasSuBinary;
+  final bool adbEnabled;
+  final bool devOptionsEnabled;
+  final bool isDeviceSecure;
+  final int integrityScore;
+
+  const DeviceHealthAuditResult({
+    required this.model,
+    required this.manufacturer,
+    required this.osVersion,
+    required this.sdkInt,
+    required this.securityPatch,
+    required this.buildTags,
+    required this.isTestKeys,
+    required this.hasSuBinary,
+    required this.adbEnabled,
+    required this.devOptionsEnabled,
+    required this.isDeviceSecure,
+    required this.integrityScore,
   });
 }
 
@@ -199,6 +341,18 @@ class FraudReportModel {
 
 enum ChatSender { user, ai }
 
+class AgentToolStep {
+  final String toolName;
+  final String summary;
+  final bool succeeded;
+
+  const AgentToolStep({
+    required this.toolName,
+    required this.summary,
+    this.succeeded = true,
+  });
+}
+
 class ChatMessageModel {
   final String id;
   final ChatSender sender;
@@ -207,7 +361,10 @@ class ChatMessageModel {
   final RiskLevel? riskLevel;
   final String? actionLabel;
   final String? actionRoute;
+  final InstalledAppModel? actionApp;
   final List<String>? suggestedFollowUps;
+  final List<AgentToolStep> toolSteps;
+  final bool isVoiceOrigin;
 
   const ChatMessageModel({
     required this.id,
@@ -217,7 +374,10 @@ class ChatMessageModel {
     this.riskLevel,
     this.actionLabel,
     this.actionRoute,
+    this.actionApp,
     this.suggestedFollowUps,
+    this.toolSteps = const [],
+    this.isVoiceOrigin = false,
   });
 }
 

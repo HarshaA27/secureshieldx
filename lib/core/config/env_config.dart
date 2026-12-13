@@ -1,3 +1,6 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+
 /// Secure Environment Configuration Reader for SecureShield X
 /// Manages LLM API Key and LLM Provider configuration safely without hardcoding secrets.
 class EnvConfig {
@@ -12,13 +15,38 @@ class EnvConfig {
   static String _runtimeProvider = 'gemini';
   static String _runtimeModel = 'gemini-1.5-flash';
 
+  /// Load .env file from Flutter rootBundle assets
+  static Future<void> loadEnvFile() async {
+    try {
+      final envContent = await rootBundle.loadString('.env');
+      parseEnvContent(envContent);
+      debugPrint('Loaded .env successfully. Key: ${_runtimeApiKey.isEmpty ? "Empty/Placeholder" : "Configured (${_runtimeApiKey.length} chars)"}, Provider: $_runtimeProvider, Model: $_runtimeModel');
+    } catch (e) {
+      debugPrint('Notice: .env asset notice: $e (Falling back to --dart-define or runtime settings)');
+    }
+  }
+
+  static String _sanitizeApiKey(String raw) {
+    final trimmed = raw.trim();
+    final lower = trimmed.toLowerCase();
+    if (trimmed.isEmpty ||
+        lower == 'your_llm_api_key_here' ||
+        lower == 'your_api_key' ||
+        lower == 'placeholder' ||
+        lower == 'none' ||
+        lower == 'null') {
+      return '';
+    }
+    return trimmed;
+  }
+
   /// Sets runtime API key (e.g. parsed from local `.env` or input by user in settings)
   static void setRuntimeConfig({
     String? apiKey,
     String? provider,
     String? model,
   }) {
-    if (apiKey != null) _runtimeApiKey = apiKey.trim();
+    if (apiKey != null) _runtimeApiKey = _sanitizeApiKey(apiKey);
     if (provider != null && provider.isNotEmpty) _runtimeProvider = provider.trim();
     if (model != null && model.isNotEmpty) _runtimeModel = model.trim();
   }
@@ -34,7 +62,7 @@ class EnvConfig {
         final key = parts[0].trim();
         final value = parts.sublist(1).join('=').trim().replaceAll('"', '').replaceAll("'", '');
         if (key == 'LLM_API_KEY') {
-          _runtimeApiKey = value;
+          _runtimeApiKey = _sanitizeApiKey(value);
         } else if (key == 'LLM_API_PROVIDER') {
           _runtimeProvider = value;
         } else if (key == 'LLM_MODEL') {

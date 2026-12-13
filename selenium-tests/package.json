@@ -1,0 +1,30 @@
+{
+  "name": "secureshieldx-selenium-tests",
+  "version": "1.0.0",
+  "description": "End-to-End Selenium Web Automation Test Suite for SecureShieldX Frontend Authentication & Login Module",
+  "main": "tests/login-tests.js",
+  "scripts": {
+    "test": "mocha tests/login-tests.js --timeout 60000",
+    "test:chrome": "BROWSER=chrome mocha tests/login-tests.js --timeout 60000",
+    "test:firefox": "BROWSER=firefox mocha tests/login-tests.js --timeout 60000",
+    "test:edge": "BROWSER=MicrosoftEdge mocha tests/login-tests.js --timeout 60000",
+    "test:headless": "HEADLESS=true mocha tests/login-tests.js --timeout 60000"
+  },
+  "keywords": [
+    "selenium",
+    "webdriver",
+    "e2e-testing",
+    "secureshieldx",
+    "login-tests",
+    "flutter-web"
+  ],
+  "author": "SecureShieldX QA Team",
+  "license": "MIT",
+  "dependencies": {
+    "selenium-webdriver": "^4.28.0"
+  },
+  "devDependencies": {
+    "chai": "^4.5.0",
+    "mocha": "^10.8.2"
+  }
+}

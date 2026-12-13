@@ -24,7 +24,7 @@ class _DesignSystemShowcaseScreenState extends State<DesignSystemShowcaseScreen>
 
   @override
   Widget build(BuildContext context) {
-    final isDark = widget.currentThemeMode == ThemeMode.dark;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
       appBar: CustomAppBar(

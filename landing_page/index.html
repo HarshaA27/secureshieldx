@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SecureShield X | AI-Powered Mobile Security & Cybersecurity Awareness</title>
+    <meta name="description" content="SecureShield X is an AI-powered, multilingual mobile security and cyber fraud protection suite designed for everyday users. Scan app permissions, get video explanations in your native language, and report cyber fraud.">
+    <meta name="keywords" content="cybersecurity, mobile security, flutter app, ai security, permission guard, cyber fraud report, malware scanner">
+    <meta name="theme-color" content="#0B0F19">
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+    
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+    <!-- Background Glow Blobs -->
+    <div class="bg-glow blob-1"></div>
+    <div class="bg-glow blob-2"></div>
+    <div class="bg-glow blob-3"></div>
+
+    <!-- Navigation Header -->
+    <header class="navbar-header" id="navbar">
+        <div class="nav-container">
+            <a href="#" class="brand-logo">
+                <div class="logo-shield-icon">
+                    <i class="fa-solid fa-shield-halved"></i>
+                </div>
+                <span class="brand-name">SECURESHIELD <span class="brand-x">X</span></span>
+            </a>
+
+            <nav class="nav-links" id="navLinks">
+                <a href="#features" class="nav-link"><i class="fa-solid fa-layer-group"></i> Features</a>
+                <a href="#how-it-works" class="nav-link"><i class="fa-solid fa-route"></i> How It Works</a>
+                <a href="#app-showcase" class="nav-link"><i class="fa-solid fa-mobile-screen-button"></i> UI Showcase</a>
+                <a href="#about-project" class="nav-link"><i class="fa-solid fa-graduation-cap"></i> Project Info</a>
+                <a href="#contact" class="nav-link"><i class="fa-solid fa-paper-plane"></i> Contact</a>
+            </nav>
+
+            <div class="nav-actions">
+                <button class="theme-toggle-btn" id="themeToggleBtn" aria-label="Toggle Theme">
+                    <i class="fa-solid fa-sun icon-sun"></i>
+                    <i class="fa-solid fa-moon icon-moon"></i>
+                </button>
+                
+                <a href="downloads/app-release.apk" class="btn btn-primary nav-download-btn" id="navDownloadBtn" download="SecureShieldX-v4.2-release.apk">
+                    <i class="fa-solid fa-download"></i> Download APK
+                </a>
+
+                <button class="mobile-hamburger" id="mobileMenuBtn" aria-label="Toggle Mobile Navigation">
+                    <i class="fa-solid fa-bars"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main>
+
+        <!-- HERO SECTION -->
+        <section class="hero-section" id="hero">
+            <div class="hero-container">
+                <div class="hero-content">
+                    <div class="announcement-pill">
+                        <span class="pill-badge">2026 AI Suite</span>
+                        <span class="pill-text">Multilingual Cybersecurity Protection for Everyone</span>
+                        <i class="fa-solid fa-chevron-right pill-arrow"></i>
+                    </div>
+
+                    <h1 class="hero-title">
+                        Next-Gen <span class="gradient-text">AI Mobile Security</span> & Cyber Protection
+                    </h1>
+
+                    <p class="hero-subtitle">
+                        SecureShield X empowers everyday users with real-time app permission scanning, AI-generated video risk explanations in 10+ native languages, smart threat detection, and instant cyber fraud reporting.
+                    </p>
+
+                    <div class="hero-cta-group">
+                        <a href="downloads/app-release.apk" class="btn btn-hero-primary" id="mainDownloadBtn" download="SecureShieldX-v4.2-release.apk">
+                            <span class="btn-glow"></span>
+                            <i class="fa-solid fa-android btn-icon"></i>
+                            <div class="btn-text-wrapper">
+                                <span class="btn-title">Download APK (v4.2)</span>
+                                <span class="btn-sub">Android Release • Direct Download (54 MB)</span>
+                            </div>
+                        </a>
+
+                        <a href="#features" class="btn btn-hero-secondary">
+                            <i class="fa-solid fa-circle-play"></i> Explore Features
+                        </a>
+                    </div>
+
+                    <!-- Trust Stats -->
+                    <div class="hero-stats">
+                        <div class="stat-item">
+                            <span class="stat-number" data-count="14.2">0</span><span class="stat-unit">M+</span>
+                            <span class="stat-label">Virus Signatures</span>
+                        </div>
+                        <div class="stat-divider"></div>
+                        <div class="stat-item">
+                            <span class="stat-number" data-count="10">0</span><span class="stat-unit">+</span>
+                            <span class="stat-label">Native Languages</span>
+                        </div>
+                        <div class="stat-divider"></div>
+                        <div class="stat-item">
+                            <span class="stat-number" data-count="99.8">0</span><span class="stat-unit">%</span>
+                            <span class="stat-label">Threat Detection</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Hero Interactive Phone Mockup -->
+                <div class="hero-visual">
+                    <div class="phone-mockup-wrapper">
+                        <div class="phone-glow-ring"></div>
+                        <div class="phone-frame">
+                            <div class="phone-notch">
+                                <div class="camera-lens"></div>
+                                <div class="speaker-grille"></div>
+                            </div>
+                            
+                            <div class="phone-screen">
+                                <!-- Mock UI Header -->
+                                <div class="mock-header">
+                                    <div class="mock-status">
+                                        <span>9:41</span>
+                                        <div class="mock-icons">
+                                            <i class="fa-solid fa-wifi"></i>
+                                            <i class="fa-solid fa-battery-full"></i>
+                                        </div>
+                                    </div>
+                                    <div class="mock-app-bar">
+                                        <div class="mock-brand">
+                                            <i class="fa-solid fa-shield-halved text-cyan"></i>
+                                            <span>SECURESHIELD X</span>
+                                        </div>
+                                        <span class="status-dot-active"></span>
+                                    </div>
+                                </div>
+
+                                <!-- Mock Hero Shield Circle -->
+                                <div class="mock-shield-circle">
+                                    <div class="shield-pulse-ring"></div>
+                                    <div class="shield-icon-container">
+                                        <i class="fa-solid fa-shield-cat"></i>
+                                    </div>
+                                    <div class="mock-score">98/100</div>
+                                    <div class="mock-status-text">SYSTEM SECURE</div>
+                                </div>
+
+                                <!-- Mock Feature Cards inside Phone -->
+                                <div class="mock-cards">
+                                    <div class="mock-card card-safe">
+                                        <i class="fa-solid fa-lock text-emerald"></i>
+                                        <div class="mock-card-info">
+                                            <span class="mock-card-title">Real-Time Protection</span>
+                                            <span class="mock-card-desc">0 Dangerous Permissions</span>
+                                        </div>
+                                        <i class="fa-solid fa-toggle-on text-cyan"></i>
+                                    </div>
+
+                                    <div class="mock-card card-ai">
+                                        <i class="fa-solid fa-wand-magic-sparkles text-purple"></i>
+                                        <div class="mock-card-info">
+                                            <span class="mock-card-title">AI Video Explanation</span>
+                                            <span class="mock-card-desc">Hindi • Tamil • Telugu • English</span>
+                                        </div>
+                                        <i class="fa-solid fa-play text-white"></i>
+                                    </div>
+                                </div>
+
+                                <!-- Mock Floating Alert Badge -->
+                                <div class="mock-floating-badge">
+                                    <i class="fa-solid fa-user-shield text-emerald"></i>
+                                    <div>
+                                        <strong>Shield Active</strong>
+                                        <p>Real-time OS Guard is running</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- FEATURES SECTION -->
+        <section class="features-section" id="features">
+            <div class="section-container">
+                <div class="section-header">
+                    <span class="section-tag"><i class="fa-solid fa-bolt"></i> Powerful Capabilities</span>
+                    <h2 class="section-title">Engineered for Complete Mobile Peace of Mind</h2>
+                    <p class="section-subtitle">Combining cutting-edge AI awareness, intuitive privacy tools, and instant reporting capabilities.</p>
+                </div>
+
+                <div class="features-grid">
+
+                    <!-- Feature 1 -->
+                    <div class="feature-card">
+                        <div class="feature-icon-box cyan-gradient">
+                            <i class="fa-solid fa-eye"></i>
+                        </div>
+                        <h3 class="feature-title">Real-Time Permission Guard</h3>
+                        <p class="feature-desc">
+                            Automatically inspects all installed apps to detect secret access to Camera, Microphone, SMS, and GPS in real-time before privacy leaks occur.
+                        </p>
+                        <ul class="feature-list">
+                            <li><i class="fa-solid fa-check text-cyan"></i> Background service monitoring</li>
+                            <li><i class="fa-solid fa-check text-cyan"></i> Suspicious app risk scoring</li>
+                            <li><i class="fa-solid fa-check text-cyan"></i> One-tap permission revocation</li>
+                        </ul>
+                    </div>
+
+                    <!-- Feature 2 -->
+                    <div class="feature-card highlight-card">
+                        <div class="feature-badge">Signature AI Feature</div>
+                        <div class="feature-icon-box purple-gradient">
+                            <i class="fa-solid fa-language"></i>
+                        </div>
+                        <h3 class="feature-title">Multilingual AI Video Risk Explainer</h3>
+                        <p class="feature-desc">
+                            No tech jargon! Generates friendly AI avatar video & audio risk breakdowns in your native language (English, Hindi, Telugu, Tamil, Marathi, & more).
+                        </p>
+                        <ul class="feature-list">
+                            <li><i class="fa-solid fa-check text-purple"></i> 10+ Regional languages supported</li>
+                            <li><i class="fa-solid fa-check text-purple"></i> Animated AI Avatar assistant</li>
+                            <li><i class="fa-solid fa-check text-purple"></i> Jargon-free security awareness</li>
+                        </ul>
+                    </div>
+
+                    <!-- Feature 3 -->
+                    <div class="feature-card">
+                        <div class="feature-icon-box violet-gradient">
+                            <i class="fa-solid fa-robot"></i>
+                        </div>
+                        <h3 class="feature-title">24/7 AI Cyber Assistant</h3>
+                        <p class="feature-desc">
+                            Ask any cybersecurity question, paste suspicious SMS links or messages, and get instant threat verification powered by Gemini AI engine.
+                        </p>
+                        <ul class="feature-list">
+                            <li><i class="fa-solid fa-check text-violet"></i> Phishing link & SMS scanner</li>
+                            <li><i class="fa-solid fa-check text-violet"></i> Instant scam prevention advice</li>
+                            <li><i class="fa-solid fa-check text-violet"></i> Natural conversational chat</li>
+                        </ul>
+                    </div>
+
+                    <!-- Feature 4 -->
+                    <div class="feature-card">
+                        <div class="feature-icon-box crimson-gradient">
+                            <i class="fa-solid fa-triangle-exclamation"></i>
+                        </div>
+                        <h3 class="feature-title">Cyber Fraud & Photo Misuse Reporter</h3>
+                        <p class="feature-desc">
+                            Fallen victim to a financial scam or photo misuse? Easily aggregate evidence, timestamps, and screenshots into an official report format.
+                        </p>
+                        <ul class="feature-list">
+                            <li><i class="fa-solid fa-check text-crimson"></i> Structured cyber incident wizard</li>
+                            <li><i class="fa-solid fa-check text-crimson"></i> Evidence bundle export (PDF/JSON)</li>
+                            <li><i class="fa-solid fa-check text-crimson"></i> Helplines & emergency steps</li>
+                        </ul>
+                    </div>
+
+                    <!-- Feature 5 -->
+                    <div class="feature-card">
+                        <div class="feature-icon-box emerald-gradient">
+                            <i class="fa-solid fa-vault"></i>
+                        </div>
+                        <h3 class="feature-title">AES-256 Encrypted Photo Vault</h3>
+                        <p class="feature-desc">
+                            Keep your sensitive photos, videos, and financial credentials locked inside a military-grade AES-256 encrypted local vault with biometric protection.
+                        </p>
+                        <ul class="feature-list">
+                            <li><i class="fa-solid fa-check text-emerald"></i> Fingerprint & FaceID unlock</li>
+                            <li><i class="fa-solid fa-check text-emerald"></i> Anti-screenshot protection</li>
+                            <li><i class="fa-solid fa-check text-emerald"></i> Local device encryption only</li>
+                        </ul>
+                    </div>
+
+                    <!-- Feature 6 -->
+                    <div class="feature-card">
+                        <div class="feature-icon-box amber-gradient">
+                            <i class="fa-solid fa-wifi"></i>
+                        </div>
+                        <h3 class="feature-title">Wi-Fi & Network Inspector</h3>
+                        <p class="feature-desc">
+                            Detect ARP spoofing, Man-in-the-Middle (MitM) packet sniffing, and insecure public Wi-Fi access points before connecting your mobile device.
+                        </p>
+                        <ul class="feature-list">
+                            <li><i class="fa-solid fa-check text-amber"></i> Public Wi-Fi risk analysis</li>
+                            <li><i class="fa-solid fa-check text-amber"></i> Rogue AP & DNS hijack alert</li>
+                            <li><i class="fa-solid fa-check text-amber"></i> Real-time speed & latency test</li>
+                        </ul>
+                    </div>
+
+                </div>
+            </div>
+        </section>
+
+        <!-- HOW IT WORKS SECTION -->
+        <section class="how-it-works-section" id="how-it-works">
+            <div class="section-container">
+                <div class="section-header">
+                    <span class="section-tag"><i class="fa-solid fa-route"></i> Simple Workflow</span>
+                    <h2 class="section-title">Protection Made Effortless in 4 Steps</h2>
+                    <p class="section-subtitle">No security expertise required. Let SecureShield X guide you effortlessly.</p>
+                </div>
+
+                <div class="steps-grid">
+                    <div class="step-card">
+                        <div class="step-number">01</div>
+                        <div class="step-icon"><i class="fa-solid fa-mobile-retro"></i></div>
+                        <h3 class="step-title">1-Tap System Scan</h3>
+                        <p class="step-desc">Launch the app and tap "Quick Virus Scan". Our engine inspects 14.2M+ signatures and OS permissions in seconds.</p>
+                    </div>
+
+                    <div class="step-card">
+                        <div class="step-number">02</div>
+                        <div class="step-icon"><i class="fa-solid fa-comments"></i></div>
+                        <h3 class="step-title">AI Explains Risks</h3>
+                        <p class="step-desc">Watch an AI Avatar video or read simple risk summaries translated into your preferred regional language.</p>
+                    </div>
+
+                    <div class="step-card">
+                        <div class="step-number">03</div>
+                        <div class="step-icon"><i class="fa-solid fa-shield-virus"></i></div>
+                        <h3 class="step-title">One-Tap Fix</h3>
+                        <p class="step-desc">Fix risk items with a single click — revoke risky app permissions, isolate suspicious APKs, or lock sensitive photos.</p>
+                    </div>
+
+                    <div class="step-card">
+                        <div class="step-number">04</div>
+                        <div class="step-icon"><i class="fa-solid fa-file-shield"></i></div>
+                        <h3 class="step-title">Report Fraud</h3>
+                        <p class="step-desc">If targeted by cyber criminals, use the Fraud Reporter to package evidence and file reports immediately.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- APP SHOWCASE SECTION -->
+        <section class="app-showcase-section" id="app-showcase">
+            <div class="section-container">
+                <div class="section-header">
+                    <span class="section-tag"><i class="fa-solid fa-sliders"></i> Interface Showcase</span>
+                    <h2 class="section-title">Designed for Simplicity & Speed</h2>
+                    <p class="section-subtitle">Sleek dark mode interface tailored for effortless navigation and high accessibility.</p>
+                </div>
+
+                <!-- Interactive Tab Switcher -->
+                <div class="showcase-tabs">
+                    <button class="showcase-tab active" data-tab="tab-dashboard">
+                        <i class="fa-solid fa-gauge-high"></i> Home Dashboard
+                    </button>
+                    <button class="showcase-tab" data-tab="tab-permission">
+                        <i class="fa-solid fa-user-lock"></i> Permission Guard
+                    </button>
+                    <button class="showcase-tab" data-tab="tab-ai">
+                        <i class="fa-solid fa-brain"></i> AI Assistant
+                    </button>
+                    <button class="showcase-tab" data-tab="tab-vault">
+                        <i class="fa-solid fa-vault"></i> Encrypted Vault
+                    </button>
+                </div>
+
+                <div class="showcase-stage">
+                    <div class="showcase-content active" id="tab-dashboard">
+                        <div class="showcase-card-grid">
+                            <div class="showcase-info">
+                                <span class="showcase-pill">Main Command Center</span>
+                                <h3>AI Security Shield & Virus Radar</h3>
+                                <p>Get a real-time 0-100 Security Score. Monitor real-time OS protection guards, active virus database version, and quick action tiles.</p>
+                                <div class="showcase-features">
+                                    <span><i class="fa-solid fa-check text-cyan"></i> Real-time gauge</span>
+                                    <span><i class="fa-solid fa-check text-cyan"></i> Quick Virus Scan</span>
+                                    <span><i class="fa-solid fa-check text-cyan"></i> Theme toggle support</span>
+                                </div>
+                            </div>
+                            <div class="showcase-mockup-frame">
+                                <div class="mockup-screen-content dashboard-view">
+                                    <div class="view-header">
+                                        <i class="fa-solid fa-shield-cat text-cyan font-30"></i>
+                                        <div>
+                                            <h4>Shield Status: Active</h4>
+                                            <p>14,200,000 Signatures Updated</p>
+                                        </div>
+                                    </div>
+                                    <div class="view-card score-box">
+                                        <div class="circle-score">98</div>
+                                        <div>
+                                            <strong>Excellent System Health</strong>
+                                            <p>No malware hashes detected</p>
+                                        </div>
+                                    </div>
+                                    <div class="view-card flex-between">
+                                        <span><i class="fa-solid fa-bell text-emerald"></i> Real-time Guard</span>
+                                        <span class="badge-safe">ENABLED</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="showcase-content" id="tab-permission">
+                        <div class="showcase-card-grid">
+                            <div class="showcase-info">
+                                <span class="showcase-pill">Privacy Inspector</span>
+                                <h3>App Permission Audit & Risk Classifier</h3>
+                                <p>Categorizes apps by risk levels (Critical, High, Medium, Safe) based on dangerous permissions like background location & SMS reading.</p>
+                                <div class="showcase-features">
+                                    <span><i class="fa-solid fa-check text-crimson"></i> Critical risk flag</span>
+                                    <span><i class="fa-solid fa-check text-cyan"></i> Revoke permission guide</span>
+                                </div>
+                            </div>
+                            <div class="showcase-mockup-frame">
+                                <div class="mockup-screen-content permission-view">
+                                    <div class="view-card risk-critical">
+                                        <i class="fa-solid fa-camera text-crimson"></i>
+                                        <div>
+                                            <strong>Suspicious Flashlight App</strong>
+                                            <p>Accesses Camera & Contacts in BG</p>
+                                        </div>
+                                        <span class="badge-critical">CRITICAL</span>
+                                    </div>
+                                    <div class="view-card risk-safe">
+                                        <i class="fa-solid fa-calculator text-emerald"></i>
+                                        <div>
+                                            <strong>System Calculator</strong>
+                                            <p>Zero dangerous permissions</p>
+                                        </div>
+                                        <span class="badge-safe">SAFE</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="showcase-content" id="tab-ai">
+                        <div class="showcase-card-grid">
+                            <div class="showcase-info">
+                                <span class="showcase-pill">Gemini AI Powered</span>
+                                <h3>Interactive Multilingual AI Assistant</h3>
+                                <p>Chat with your personal cybersecurity advisor. Paste suspicious text messages, check scam URLs, or ask questions in your mother tongue.</p>
+                            </div>
+                            <div class="showcase-mockup-frame">
+                                <div class="mockup-screen-content ai-view">
+                                    <div class="chat-bubble user">Is this SMS link safe: http://bank-update-verify.com?</div>
+                                    <div class="chat-bubble ai">
+                                        <i class="fa-solid fa-robot text-cyan"></i>
+                                        <strong>Warning! High Risk Phishing Link</strong>
+                                        <p>This URL domain is unverified and impersonates a banking portal. Do NOT enter credentials.</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="showcase-content" id="tab-vault">
+                        <div class="showcase-card-grid">
+                            <div class="showcase-info">
+                                <span class="showcase-pill">AES-256 Encryption</span>
+                                <h3>Biometric Encrypted Photo & File Vault</h3>
+                                <p>Keep private media and sensitive files safe from unauthorized app access with local AES-256 encryption and biometric lock.</p>
+                            </div>
+                            <div class="showcase-mockup-frame">
+                                <div class="mockup-screen-content vault-view">
+                                    <div class="vault-grid">
+                                        <div class="vault-item"><i class="fa-solid fa-file-invoice text-emerald"></i> Passport.pdf</div>
+                                        <div class="vault-item"><i class="fa-solid fa-image text-cyan"></i> TaxReceipt.png</div>
+                                    </div>
+                                    <div class="vault-lock-bar">
+                                        <i class="fa-solid fa-fingerprint text-purple font-24"></i>
+                                        <span>Biometric Authentication Enabled</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ABOUT THE PROJECT SECTION -->
+        <section class="about-section" id="about-project">
+            <div class="section-container">
+                <div class="about-card-wrapper">
+                    <div class="about-badge">Academic Project Showcase</div>
+                    <h2 class="about-title">About SecureShield X</h2>
+                    <p class="about-description">
+                        SecureShield X is developed as a final year undergraduate engineering project designed to address the growing threat of mobile malware, privacy invasive mobile apps, and digital fraud in society. 
+                        By bridging artificial intelligence with multilingual accessibility, SecureShield X ensures that cybersecurity awareness is simple, inclusive, and available to non-technical users in their native language.
+                    </p>
+
+                    <div class="tech-stack-container">
+                        <span class="tech-title">Technologies Used:</span>
+                        <div class="tech-tags">
+                            <span class="tech-tag"><i class="fa-brands fa-flutter text-cyan"></i> Flutter 3.x</span>
+                            <span class="tech-tag"><i class="fa-solid fa-code text-violet"></i> Dart 3.x</span>
+                            <span class="tech-tag"><i class="fa-solid fa-brain text-purple"></i> Gemini AI API</span>
+                            <span class="tech-tag"><i class="fa-solid fa-fire text-amber"></i> Firebase Auth & Cloud</span>
+                            <span class="tech-tag"><i class="fa-solid fa-vial text-emerald"></i> Selenium & Appium E2E</span>
+                            <span class="tech-tag"><i class="fa-brands fa-android text-emerald"></i> Android SDK</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- CONTACT SECTION -->
+        <section class="contact-section" id="contact">
+            <div class="section-container">
+                <div class="contact-grid">
+                    <div class="contact-info-col">
+                        <span class="section-tag"><i class="fa-solid fa-headset"></i> Get In Touch</span>
+                        <h2 class="section-title">Have Questions or Feedback?</h2>
+                        <p class="contact-desc">
+                            We welcome feedback from cybersecurity enthusiasts, developers, academic evaluators, and beta testers. Reach out to our team via email or submit a quick feedback message below.
+                        </p>
+
+                        <div class="contact-methods">
+                            <a href="mailto:support@secureshieldx.ai?subject=SecureShieldX%20Feedback" class="contact-method-card">
+                                <div class="method-icon"><i class="fa-solid fa-envelope"></i></div>
+                                <div>
+                                    <span class="method-label">Direct Email Support</span>
+                                    <span class="method-value">support@secureshieldx.ai</span>
+                                </div>
+                            </a>
+
+                            <div class="contact-method-card">
+                                <div class="method-icon"><i class="fa-solid fa-location-dot"></i></div>
+                                <div>
+                                    <span class="method-label">Project Domain</span>
+                                    <span class="method-value">Mobile Security & AI Research Lab</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Contact Feedback Form -->
+                    <div class="contact-form-col">
+                        <form class="contact-form" id="contactForm" onsubmit="event.preventDefault(); handleFormSubmit();">
+                            <h3>Send Message</h3>
+                            
+                            <div class="form-group">
+                                <label for="userName"><i class="fa-solid fa-user"></i> Full Name</label>
+                                <input type="text" id="userName" class="form-input" placeholder="e.g. Alex Morgan" required>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="userEmail"><i class="fa-solid fa-envelope"></i> Email Address</label>
+                                <input type="email" id="userEmail" class="form-input" placeholder="alex@example.com" required>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="userMsg"><i class="fa-solid fa-comment-dots"></i> Message / Feedback</label>
+                                <textarea id="userMsg" class="form-input form-textarea" rows="4" placeholder="Share your feedback or questions..." required></textarea>
+                            </div>
+
+                            <button type="submit" class="btn btn-primary btn-full">
+                                <i class="fa-solid fa-paper-plane"></i> Send Message
+                            </button>
+
+                            <div class="form-success-toast" id="formSuccessToast">
+                                <i class="fa-solid fa-circle-check text-emerald"></i> Thank you! Your feedback message has been sent successfully.
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- DOWNLOAD CTA BANNER -->
+        <section class="download-banner-section">
+            <div class="section-container">
+                <div class="cta-banner-box">
+                    <div class="cta-content">
+                        <h2>Ready to Protect Your Mobile Device?</h2>
+                        <p>Download the SecureShield X APK and experience 2026 AI-powered mobile security today.</p>
+                    </div>
+                    <a href="downloads/app-release.apk" class="btn btn-hero-primary" download="SecureShieldX-v4.2-release.apk">
+                        <i class="fa-solid fa-download"></i> Download APK (v4.2)
+                    </a>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="site-footer">
+        <div class="section-container">
+            <div class="footer-grid">
+                <div class="footer-brand-col">
+                    <a href="#" class="brand-logo">
+                        <div class="logo-shield-icon">
+                            <i class="fa-solid fa-shield-halved"></i>
+                        </div>
+                        <span class="brand-name">SECURESHIELD <span class="brand-x">X</span></span>
+                    </a>
+                    <p class="footer-tagline">AI-Powered Multilingual Cybersecurity Awareness & Protection Suite for Everyday Users.</p>
+                </div>
+
+                <div class="footer-links-col">
+                    <h4>Quick Links</h4>
+                    <ul>
+                        <li><a href="#features">Features</a></li>
+                        <li><a href="#how-it-works">How It Works</a></li>
+                        <li><a href="#app-showcase">UI Showcase</a></li>
+                        <li><a href="#about-project">Final Year Project</a></li>
+                    </ul>
+                </div>
+
+                <div class="footer-links-col">
+                    <h4>Download</h4>
+                    <ul>
+                        <li><a href="downloads/app-release.apk" download="SecureShieldX-v4.2-release.apk"><i class="fa-solid fa-android text-emerald"></i> Android APK (v4.2)</a></li>
+                        <li><a href="#contact">Feedback & Contact</a></li>
+                    </ul>
+                </div>
+
+                <div class="footer-links-col">
+                    <h4>Legal & Security</h4>
+                    <ul>
+                        <li><a href="#">Privacy Policy</a></li>
+                        <li><a href="#">Terms of Service</a></li>
+                        <li><a href="#">Security Disclosure</a></li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="footer-bottom">
+                <p>&copy; 2026 SecureShield X Project. Created for Academic & Promotional Demonstration.</p>
+                <a href="#hero" class="back-to-top" aria-label="Back to Top">
+                    <i class="fa-solid fa-arrow-up"></i>
+                </a>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Custom JS -->
+    <script src="script.js"></script>
+</body>
+</html>

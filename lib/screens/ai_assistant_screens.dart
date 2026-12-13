@@ -1,8 +1,15 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../core/config/env_config.dart';
 import '../core/data/mock_data.dart';
 import '../core/models/app_models.dart';
+import '../core/services/ai_security_agent_service.dart';
+import '../core/services/app_scanner_service.dart';
+import '../core/services/network_security_service.dart';
+import '../core/services/quarantine_service.dart';
+import '../core/services/security_state_service.dart';
+import '../core/services/voice_assistant_service.dart';
 import '../core/theme/app_colors.dart';
 import '../core/widgets/custom_app_bar.dart';
 import '../core/widgets/custom_button.dart';
@@ -10,7 +17,7 @@ import '../core/widgets/custom_card.dart';
 import '../core/widgets/risk_badge.dart';
 import '../router/route_paths.dart';
 
-/// 1. AI Chat & Voice Interface Screen
+/// 1. AI Autonomous Agent Chat & Voice Interface Screen
 class AiChatScreen extends StatefulWidget {
   final VoidCallback? onToggleTheme;
   final ThemeMode? currentThemeMode;
@@ -22,17 +29,16 @@ class AiChatScreen extends StatefulWidget {
 }
 
 class _AiChatScreenState extends State<AiChatScreen> {
-  final List<ChatMessageModel> _messages = List.from(MockData.sampleChatMessages);
   final TextEditingController _inputController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
-  bool _isTyping = false;
 
-  final List<String> _suggestedPrompts = [
-    '🔍 Is SuperFlashlight Ultra HD safe?',
-    '🔋 Why is my battery draining fast?',
-    '💳 How to report phishing SMS?',
-    '🛡️ Audit my overall device privacy score',
-    '⚠️ Explain CVE-2026-9042 vulnerability',
+  final List<String> _suggestedPrompts = const [
+    'Scan all installed apps',
+    'Check critical harming networks',
+    'Quarantine all critical threats',
+    'Is SuperFlashlight safe?',
+    'Check device health & root status',
+    'Enable auto-quarantine rule',
   ];
 
   @override
@@ -42,71 +48,47 @@ class _AiChatScreenState extends State<AiChatScreen> {
     super.dispose();
   }
 
-  void _handleSendMessage(String text) {
-    if (text.trim().isEmpty) return;
+  Future<void> _handleSendMessage(String text, {bool isVoice = false}) async {
+    final queryText = text.trim();
+    if (queryText.isEmpty) return;
 
-    final userMsg = ChatMessageModel(
-      id: 'msg_${DateTime.now().millisecondsSinceEpoch}',
-      sender: ChatSender.user,
-      text: text.trim(),
-      timestamp: DateTime.now(),
-    );
-
-    setState(() {
-      _messages.add(userMsg);
-      _inputController.clear();
-      _isTyping = true;
-    });
-
+    _inputController.clear();
     _scrollToBottom();
 
-    // Simulate AI response
-    Timer(const Duration(seconds: 1), () {
-      if (!mounted) return;
-      ChatMessageModel aiMsg;
+    await AiSecurityAgentService().runAgentTurn(
+      queryText,
+      isVoice: isVoice,
+      speakReply: isVoice && VoiceAssistantService().voiceReplyEnabled,
+    );
 
-      if (text.toLowerCase().contains('battery')) {
-        aiMsg = ChatMessageModel(
-          id: 'msg_${DateTime.now().millisecondsSinceEpoch}',
-          sender: ChatSender.ai,
-          text: '🔋 **BATTERY DRAIN ANALYSIS**\n\nHigh battery consumption is driven by 2 apps executing background network sockets:\n\n1. **Speed Cleaner & Ram Booster** (95 MB/day)\n2. **Fast PDF Reader Pro** (48 MB/day)\n\nRecommended: Revoke background execution permissions.',
-          timestamp: DateTime.now(),
-          riskLevel: RiskLevel.medium,
-          actionLabel: 'Open Permission Manager',
-          actionRoute: RoutePaths.permissionManager,
-        );
-      } else if (text.toLowerCase().contains('phishing') || text.toLowerCase().contains('sms')) {
-        aiMsg = ChatMessageModel(
-          id: 'msg_${DateTime.now().millisecondsSinceEpoch}',
-          sender: ChatSender.ai,
-          text: '💳 **PHISHING & SCAM SHIELD**\n\nTo report a suspicious banking SMS or unauthorized UPI debit, use our National Cyber Crime direct filing portal. SecureShield AI will format your legal complaint under Sec 43/66D IT Act.',
-          timestamp: DateTime.now(),
-          riskLevel: RiskLevel.high,
-          actionLabel: 'Report Fraud Now',
-          actionRoute: RoutePaths.fraudReporting,
-        );
-      } else {
-        aiMsg = ChatMessageModel(
-          id: 'msg_${DateTime.now().millisecondsSinceEpoch}',
-          sender: ChatSender.ai,
-          text: '🛡️ **SECURESHIELD AI AUDIT COMPLETE**\n\nAnalyzed device status for "$text". Your current Device Health Score is **82/100**. All real-time heuristic shields are active.',
-          timestamp: DateTime.now(),
-          riskLevel: RiskLevel.safe,
-          suggestedFollowUps: [
-            'Inspect high-risk permissions',
-            'Run full system scan',
-            'Export weekly audit report',
-          ],
-        );
-      }
+    if (!mounted) return;
+    _scrollToBottom();
+  }
 
-      setState(() {
-        _isTyping = false;
-        _messages.add(aiMsg);
-      });
+  Future<void> _handleInlineMic() async {
+    final voice = VoiceAssistantService();
+    if (voice.isListening) {
+      await voice.stopListening();
+      return;
+    }
 
-      _scrollToBottom();
-    });
+    final transcript = await voice.listenOnce();
+    if (!mounted) return;
+    if (transcript != null && transcript.isNotEmpty) {
+      await _handleSendMessage(transcript, isVoice: true);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            voice.lastError ?? 'No speech detected. Opening Voice Command Hub.',
+          ),
+          action: SnackBarAction(
+            label: 'Voice Hub',
+            onPressed: () => context.go(RoutePaths.aiVoiceCommand),
+          ),
+        ),
+      );
+    }
   }
 
   void _scrollToBottom() {
@@ -124,114 +106,143 @@ class _AiChatScreenState extends State<AiChatScreen> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final agent = AiSecurityAgentService();
+    final voice = VoiceAssistantService();
 
-    return Scaffold(
-      appBar: CustomAppBar(
-        title: 'AI Cyber Assistant',
-        subtitle: 'SecureShield AI v4.2 Active',
-        showBackButton: false,
-        actions: [
-          IconButton(
-            onPressed: () => context.go(RoutePaths.aiVoiceCommand),
-            icon: const Icon(Icons.mic_rounded, color: AppColors.secondary),
-            tooltip: 'Voice Command Hub',
+    return AnimatedBuilder(
+      animation: Listenable.merge([agent, voice]),
+      builder: (context, _) {
+        final messages = agent.messages;
+        final isTyping = agent.isProcessing;
+
+        return Scaffold(
+          appBar: CustomAppBar(
+            title: 'AI Security Agent',
+            subtitle:
+                '${voice.selectedPersonality} • ${EnvConfig.hasApiKey ? "Live LLM Agent" : "Trained Local Agent"}',
+            showBackButton: false,
+            actions: [
+              IconButton(
+                onPressed: () => voice.setVoiceReplyEnabled(!voice.voiceReplyEnabled),
+                icon: Icon(
+                  voice.voiceReplyEnabled ? Icons.volume_up_rounded : Icons.volume_off_rounded,
+                  color: voice.voiceReplyEnabled ? AppColors.secondary : Colors.grey,
+                ),
+                tooltip: voice.voiceReplyEnabled ? 'Voice Reply On' : 'Voice Reply Muted',
+              ),
+              IconButton(
+                onPressed: () => context.go(RoutePaths.aiVoiceCommand),
+                icon: const Icon(Icons.mic_rounded, color: AppColors.secondary),
+                tooltip: 'Voice Command Hub',
+              ),
+              IconButton(
+                onPressed: () => agent.startNewSession(),
+                icon: const Icon(Icons.add_comment_rounded),
+                tooltip: 'New Agent Session',
+              ),
+              IconButton(
+                onPressed: () => context.go(RoutePaths.aiPrivacyAdvisor),
+                icon: const Icon(Icons.history_rounded),
+                tooltip: 'Sessions & Advisor',
+              ),
+            ],
           ),
-          IconButton(
-            onPressed: () => context.go(RoutePaths.aiPrivacyAdvisor),
-            icon: const Icon(Icons.history_rounded),
-            tooltip: 'Conversation History',
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          // Suggested Prompts Carousel
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            color: isDark ? AppColors.darkSurface.withAlpha(120) : AppColors.lightSurfaceVariant,
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: _suggestedPrompts.map((prompt) {
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 8.0),
-                    child: ActionChip(
-                      avatar: const Icon(Icons.auto_awesome_rounded, size: 14, color: AppColors.primary),
-                      label: Text(prompt, style: const TextStyle(fontSize: 12)),
-                      backgroundColor: isDark ? AppColors.darkSurface : Colors.white,
-                      side: BorderSide(
-                        color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+          body: Column(
+            children: [
+              // Suggested Autonomous Commands Carousel
+              Container(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                color: isDark ? AppColors.darkSurface.withAlpha(120) : AppColors.lightSurfaceVariant,
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(
+                    children: _suggestedPrompts.map((prompt) {
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 8.0),
+                        child: ActionChip(
+                          avatar: const Icon(Icons.bolt_rounded, size: 14, color: AppColors.primary),
+                          label: Text(prompt, style: const TextStyle(fontSize: 12)),
+                          backgroundColor: isDark ? AppColors.darkSurface : Colors.white,
+                          side: BorderSide(
+                            color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                          ),
+                          onPressed: () => _handleSendMessage(prompt),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+              ),
+
+              // Messages List Stream
+              Expanded(
+                child: ListView.separated(
+                  controller: _scrollController,
+                  padding: const EdgeInsets.all(16),
+                  itemCount: messages.length + (isTyping ? 1 : 0),
+                  separatorBuilder: (context, index) => const SizedBox(height: 12),
+                  itemBuilder: (context, index) {
+                    if (index == messages.length && isTyping) {
+                      return _buildTypingIndicator(context);
+                    }
+                    final msg = messages[index];
+                    return _buildMessageBubble(context, msg);
+                  },
+                ),
+              ),
+
+              // Bottom Input Bar
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+                  border: Border(
+                    top: BorderSide(
+                      color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                    ),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    IconButton(
+                      onPressed: _handleInlineMic,
+                      icon: Icon(
+                        voice.isListening ? Icons.graphic_eq_rounded : Icons.mic_rounded,
+                        color: voice.isListening ? AppColors.riskCritical : AppColors.secondary,
                       ),
-                      onPressed: () => _handleSendMessage(prompt.substring(2).trim()),
+                      tooltip: voice.isListening ? 'Listening...' : 'Speak Command',
                     ),
-                  );
-                }).toList(),
-              ),
-            ),
-          ),
-
-          // Messages List Stream
-          Expanded(
-            child: ListView.separated(
-              controller: _scrollController,
-              padding: const EdgeInsets.all(16),
-              itemCount: _messages.length + (_isTyping ? 1 : 0),
-              separatorBuilder: (context, index) => const SizedBox(height: 12),
-              itemBuilder: (context, index) {
-                if (index == _messages.length && _isTyping) {
-                  return _buildTypingIndicator(context);
-                }
-                final msg = _messages[index];
-                return _buildMessageBubble(context, msg);
-              },
-            ),
-          ),
-
-          // Bottom Input Bar
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-              border: Border(
-                top: BorderSide(
-                  color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                    Expanded(
+                      child: TextField(
+                        controller: _inputController,
+                        onSubmitted: (val) => _handleSendMessage(val),
+                        decoration: InputDecoration(
+                          hintText: voice.isListening
+                              ? 'Listening via microphone...'
+                              : 'Command agent (e.g. scan apps, block networks)...',
+                          border: InputBorder.none,
+                          hintStyle: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ),
+                    ),
+                    Container(
+                      decoration: const BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: AppColors.primaryGradient,
+                      ),
+                      child: IconButton(
+                        icon: const Icon(Icons.send_rounded, color: Colors.white, size: 18),
+                        onPressed: () => _handleSendMessage(_inputController.text),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ),
-            child: Row(
-              children: [
-                IconButton(
-                  onPressed: () => context.go(RoutePaths.aiVoiceCommand),
-                  icon: const Icon(Icons.mic_rounded, color: AppColors.secondary),
-                  tooltip: 'Voice Input',
-                ),
-                Expanded(
-                  child: TextField(
-                    controller: _inputController,
-                    onSubmitted: _handleSendMessage,
-                    decoration: InputDecoration(
-                      hintText: 'Ask SecureShield AI about threats, scams...',
-                      border: InputBorder.none,
-                      hintStyle: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ),
-                ),
-                Container(
-                  decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: AppColors.primaryGradient,
-                  ),
-                  child: IconButton(
-                    icon: const Icon(Icons.send_rounded, color: Colors.white, size: 18),
-                    onPressed: () => _handleSendMessage(_inputController.text),
-                  ),
-                ),
-              ],
-            ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -245,18 +256,29 @@ class _AiChatScreenState extends State<AiChatScreen> {
         child: Container(
           constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.78),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          decoration: BoxDecoration(
+          decoration: const BoxDecoration(
             gradient: AppColors.primaryGradient,
-            borderRadius: const BorderRadius.only(
+            borderRadius: BorderRadius.only(
               topLeft: Radius.circular(16),
               topRight: Radius.circular(16),
               bottomLeft: Radius.circular(16),
               bottomRight: Radius.circular(4),
             ),
           ),
-          child: Text(
-            msg.text,
-            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (msg.isVoiceOrigin) ...[
+                const Icon(Icons.mic_rounded, size: 14, color: Colors.white70),
+                const SizedBox(width: 6),
+              ],
+              Flexible(
+                child: Text(
+                  msg.text,
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500),
+                ),
+              ),
+            ],
           ),
         ),
       );
@@ -265,7 +287,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
     return Align(
       alignment: Alignment.centerLeft,
       child: Container(
-        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.85),
+        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.88),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
@@ -291,13 +313,55 @@ class _AiChatScreenState extends State<AiChatScreen> {
                 ),
                 const SizedBox(width: 8),
                 const Text(
-                  'SecureShield AI',
+                  'SecureShield Agent',
                   style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: AppColors.primary),
                 ),
                 const Spacer(),
+                IconButton(
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                  icon: const Icon(Icons.volume_up_rounded, size: 16, color: AppColors.secondary),
+                  tooltip: 'Read Aloud',
+                  onPressed: () => VoiceAssistantService().speak(msg.text),
+                ),
+                const SizedBox(width: 8),
                 if (msg.riskLevel != null) RiskBadge(level: msg.riskLevel!, size: RiskBadgeSize.small),
               ],
             ),
+            if (msg.toolSteps.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: msg.toolSteps.map((step) {
+                  return Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: (step.succeeded ? AppColors.riskSafe : AppColors.riskMedium).withAlpha(25),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: (step.succeeded ? AppColors.riskSafe : AppColors.riskMedium).withAlpha(90),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          step.succeeded ? Icons.check_circle_rounded : Icons.info_outline_rounded,
+                          size: 12,
+                          color: step.succeeded ? AppColors.riskSafe : AppColors.riskMedium,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          'Tool: ${step.toolName}',
+                          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+                        ),
+                      ],
+                    ),
+                  );
+                }).toList(),
+              ),
+            ],
             const SizedBox(height: 8),
             Text(
               msg.text,
@@ -310,7 +374,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
                 variant: CustomButtonVariant.primary,
                 isFullWidth: false,
                 icon: const Icon(Icons.arrow_forward_rounded, size: 16),
-                onPressed: () => context.go(msg.actionRoute!),
+                onPressed: () => context.go(msg.actionRoute!, extra: msg.actionApp),
               ),
             ],
             if (msg.suggestedFollowUps != null && msg.suggestedFollowUps!.isNotEmpty) ...[
@@ -330,7 +394,8 @@ class _AiChatScreenState extends State<AiChatScreen> {
                       ),
                       child: Text(
                         '💡 $f',
-                        style: const TextStyle(fontSize: 11, color: AppColors.secondary, fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                            fontSize: 11, color: AppColors.secondary, fontWeight: FontWeight.bold),
                       ),
                     ),
                   );
@@ -358,10 +423,14 @@ class _AiChatScreenState extends State<AiChatScreen> {
             SizedBox(
               width: 14,
               height: 14,
-              child: CircularProgressIndicator(strokeWidth: 2, valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary)),
+              child: CircularProgressIndicator(
+                  strokeWidth: 2, valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary)),
             ),
             SizedBox(width: 10),
-            Text('SecureShield AI is analyzing...', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primary)),
+            Text(
+              'Agent planning & executing security tools...',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primary),
+            ),
           ],
         ),
       ),
@@ -369,7 +438,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
   }
 }
 
-/// 2. AI Voice Command Hub Screen
+/// 2. Hands-Free AI Voice Command Agent Hub Screen
 class AiVoiceCommandScreen extends StatefulWidget {
   final VoidCallback? onToggleTheme;
   final ThemeMode? currentThemeMode;
@@ -380,10 +449,13 @@ class AiVoiceCommandScreen extends StatefulWidget {
   State<AiVoiceCommandScreen> createState() => _AiVoiceCommandScreenState();
 }
 
-class _AiVoiceCommandScreenState extends State<AiVoiceCommandScreen> with SingleTickerProviderStateMixin {
+class _AiVoiceCommandScreenState extends State<AiVoiceCommandScreen>
+    with SingleTickerProviderStateMixin {
   late AnimationController _waveController;
-  final bool _isListening = true;
-  String _transcriptText = '"Scan all installed apps for hidden spyware and check camera permissions."';
+  final TextEditingController _voiceInputCtrl = TextEditingController(
+    text: 'Scan all installed apps and check critical harming networks',
+  );
+  ChatMessageModel? _lastAgentResponse;
 
   @override
   void initState() {
@@ -397,115 +469,232 @@ class _AiVoiceCommandScreenState extends State<AiVoiceCommandScreen> with Single
   @override
   void dispose() {
     _waveController.dispose();
+    _voiceInputCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _listenAndExecute() async {
+    final voice = VoiceAssistantService();
+    if (voice.isListening) {
+      await voice.stopListening();
+      return;
+    }
+
+    final transcript = await voice.listenOnce();
+    if (!mounted) return;
+    if (transcript != null && transcript.isNotEmpty) {
+      _voiceInputCtrl.text = transcript;
+      await _executeVoiceCommand(transcript);
+    } else if (voice.lastError != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${voice.lastError} You can also tap a voice preset or type below.'),
+        ),
+      );
+    }
+  }
+
+  Future<void> _executeVoiceCommand(String cmd) async {
+    final clean = cmd.trim();
+    if (clean.isEmpty) return;
+
+    final reply = await AiSecurityAgentService().runAgentTurn(
+      clean,
+      isVoice: true,
+      speakReply: VoiceAssistantService().voiceReplyEnabled,
+    );
+    if (!mounted) return;
+    setState(() => _lastAgentResponse = reply);
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: CustomAppBar(
-        title: 'AI Voice Command Hub',
-        subtitle: 'Hands-Free Security Queries',
-        showBackButton: true,
-        onBackPressed: () => context.go(RoutePaths.aiChat),
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(24.0),
-        child: Column(
-          children: [
-            const Spacer(),
+    final voice = VoiceAssistantService();
+    final agent = AiSecurityAgentService();
 
-            // Speech Wave Circle Visualizer
-            ScaleTransition(
-              scale: Tween<double>(begin: 0.9, end: 1.1).animate(_waveController),
-              child: Container(
-                width: 160,
-                height: 160,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: AppColors.primaryGradient,
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.secondary.withAlpha(100),
-                      blurRadius: 36,
-                      spreadRadius: 8,
+    return AnimatedBuilder(
+      animation: Listenable.merge([voice, agent]),
+      builder: (context, _) {
+        final isListening = voice.isListening;
+        final isBusy = agent.isProcessing;
+
+        return Scaffold(
+          appBar: CustomAppBar(
+            title: 'AI Voice Agent Hub',
+            subtitle: 'Hands-Free Speech-to-Action & TTS',
+            showBackButton: true,
+            onBackPressed: () => context.go(RoutePaths.aiChat),
+            actions: [
+              IconButton(
+                icon: Icon(
+                  voice.voiceReplyEnabled ? Icons.volume_up_rounded : Icons.volume_off_rounded,
+                  color: voice.voiceReplyEnabled ? AppColors.secondary : Colors.grey,
+                ),
+                tooltip: 'Toggle Spoken Agent Reply',
+                onPressed: () => voice.setVoiceReplyEnabled(!voice.voiceReplyEnabled),
+              ),
+            ],
+          ),
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(24.0),
+            child: Column(
+              children: [
+                const SizedBox(height: 12),
+
+                // Interactive Microphone Orb
+                GestureDetector(
+                  onTap: isBusy ? null : _listenAndExecute,
+                  child: ScaleTransition(
+                    scale: Tween<double>(begin: 0.94, end: 1.08).animate(_waveController),
+                    child: Container(
+                      width: 144,
+                      height: 144,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: isListening ? AppColors.criticalGradient : AppColors.primaryGradient,
+                        boxShadow: [
+                          BoxShadow(
+                            color: (isListening ? AppColors.riskCritical : AppColors.secondary)
+                                .withAlpha(110),
+                            blurRadius: 32,
+                            spreadRadius: 6,
+                          ),
+                        ],
+                      ),
+                      child: Icon(
+                        isListening ? Icons.graphic_eq_rounded : Icons.mic_rounded,
+                        size: 72,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 20),
+
+                Text(
+                  isListening
+                      ? 'Listening to your voice...'
+                      : isBusy
+                          ? 'Executing Autonomous Tools...'
+                          : 'Tap Mic to Speak or Run Command',
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 12),
+
+                // Editable Live Transcript Box
+                CustomCard(
+                  child: TextField(
+                    controller: _voiceInputCtrl,
+                    maxLines: 2,
+                    decoration: const InputDecoration(
+                      labelText: 'Voice Transcript / Command',
+                      border: InputBorder.none,
+                      prefixIcon: Icon(Icons.record_voice_over_rounded, color: AppColors.primary),
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 16),
+
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    _buildVoiceChip('Scan all installed apps'),
+                    _buildVoiceChip('Check critical harming networks'),
+                    _buildVoiceChip('Quarantine all critical threats'),
+                    _buildVoiceChip('Block critical harming networks'),
+                    _buildVoiceChip('Turn on auto quarantine'),
+                  ],
+                ),
+
+                const SizedBox(height: 20),
+
+                Row(
+                  children: [
+                    Expanded(
+                      child: CustomButton(
+                        text: isListening ? 'Stop Listening' : 'Listen via Mic',
+                        variant: CustomButtonVariant.outline,
+                        icon: Icon(isListening ? Icons.stop_rounded : Icons.mic_rounded, size: 18),
+                        onPressed: isBusy ? null : _listenAndExecute,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: CustomButton(
+                        text: isBusy ? 'Running...' : 'Execute Command',
+                        variant: CustomButtonVariant.primary,
+                        icon: const Icon(Icons.bolt_rounded, size: 18),
+                        onPressed: isBusy ? null : () => _executeVoiceCommand(_voiceInputCtrl.text),
+                      ),
                     ),
                   ],
                 ),
-                child: Icon(
-                  _isListening ? Icons.mic_rounded : Icons.mic_off_rounded,
-                  size: 80,
-                  color: Colors.white,
-                ),
-              ),
-            ),
 
-            const SizedBox(height: 36),
-
-            Text(
-              _isListening ? 'Listening to your voice...' : 'Voice Query Received',
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
+                if (_lastAgentResponse != null) ...[
+                  const SizedBox(height: 20),
+                  CustomCard(
+                    borderGradient: AppColors.primaryGradient,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(Icons.auto_awesome_rounded, color: AppColors.primary, size: 18),
+                            const SizedBox(width: 8),
+                            const Text('Agent Execution Result',
+                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                            const Spacer(),
+                            IconButton(
+                              icon: const Icon(Icons.volume_up_rounded,
+                                  size: 18, color: AppColors.secondary),
+                              onPressed: () => voice.speak(_lastAgentResponse!.text),
+                            ),
+                          ],
+                        ),
+                        if (_lastAgentResponse!.toolSteps.isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: _lastAgentResponse!.toolSteps
+                                .map((s) => Chip(
+                                      label: Text(s.toolName, style: const TextStyle(fontSize: 10)),
+                                      visualDensity: VisualDensity.compact,
+                                    ))
+                                .toList(),
+                          ),
+                        ],
+                        const SizedBox(height: 8),
+                        Text(_lastAgentResponse!.text, style: Theme.of(context).textTheme.bodySmall),
+                        const SizedBox(height: 12),
+                        CustomButton(
+                          text: 'Open in Agent Chat →',
+                          variant: CustomButtonVariant.outline,
+                          onPressed: () => context.go(RoutePaths.aiChat),
+                        ),
+                      ],
+                    ),
                   ),
-            ),
-            const SizedBox(height: 12),
-
-            // Live Speech Transcript Box
-            CustomCard(
-              child: Padding(
-                padding: const EdgeInsets.all(12.0),
-                child: Text(
-                  _transcriptText,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        fontStyle: FontStyle.italic,
-                        fontWeight: FontWeight.w600,
-                      ),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 28),
-
-            // Preset Command Shortcuts
-            Text(
-              'Try Speaking These Voice Commands:',
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              alignment: WrapAlignment.center,
-              children: [
-                _buildVoiceChip('🎙️ "Scan installed apps"'),
-                _buildVoiceChip('🎙️ "Is SuperFlashlight safe?"'),
-                _buildVoiceChip('🎙️ "Report phishing SMS"'),
-                _buildVoiceChip('🎙️ "Turn on real-time shield"'),
+                ],
               ],
             ),
-
-            const Spacer(),
-
-            CustomButton(
-              text: 'Process Voice Command →',
-              variant: CustomButtonVariant.primary,
-              icon: const Icon(Icons.send_rounded),
-              onPressed: () => context.go(RoutePaths.aiChat),
-            ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 
   Widget _buildVoiceChip(String label) {
     return ActionChip(
-      label: Text(label, style: const TextStyle(fontSize: 12)),
+      label: Text('🎙️ "$label"', style: const TextStyle(fontSize: 11)),
       onPressed: () {
-        setState(() => _transcriptText = '"$label"');
+        _voiceInputCtrl.text = label;
+        _executeVoiceCommand(label);
       },
     );
   }
@@ -520,136 +709,154 @@ class AiPrivacyAdvisorScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final sessions = MockData.sampleChatSessions;
+    final agent = AiSecurityAgentService();
+    final apps = AppScannerService().cachedApps ?? MockData.installedApps;
+    final avgRisk = apps.isEmpty
+        ? 0
+        : (apps.fold<int>(0, (s, a) => s + ((a.riskScore + a.networkRiskScore) ~/ 2)) / apps.length)
+            .round();
+    final privacyScore = (100 - avgRisk).clamp(0, 100);
+    final criticalApps = apps.where((a) => a.riskLevel == RiskLevel.critical).length;
 
-    return Scaffold(
-      appBar: CustomAppBar(
-        title: 'Conversation History & Advisor',
-        subtitle: 'Past AI Chat Sessions & Privacy Scorecard',
-        showBackButton: true,
-        onBackPressed: () => context.go(RoutePaths.aiChat),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // AI Privacy Scorecard Header
-            CustomCard(
-              borderGradient: AppColors.primaryGradient,
-              child: Row(
-                children: [
-                  Container(
-                    width: 56,
-                    height: 56,
-                    decoration: const BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: AppColors.primaryGradient,
-                    ),
-                    child: const Center(
-                      child: Text(
-                        '88',
-                        style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Colors.white),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Personal AI Privacy Rating',
-                          style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.bold,
-                              ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '2 recommendations pending: Revoke 3 background location apps.',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
+    return AnimatedBuilder(
+      animation: agent,
+      builder: (context, _) {
+        final sessions = agent.sessions;
 
-            const SizedBox(height: 24),
-
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        return Scaffold(
+          appBar: CustomAppBar(
+            title: 'Conversation History & Advisor',
+            subtitle: 'Agent Sessions & Live Privacy Posture',
+            showBackButton: true,
+            onBackPressed: () => context.go(RoutePaths.aiChat),
+          ),
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(20.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Past Conversation Sessions (${sessions.length})',
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                ),
-                TextButton(
-                  onPressed: () => context.go(RoutePaths.aiChat),
-                  child: const Text('+ New Chat'),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 12),
-
-            ListView.separated(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: sessions.length,
-              separatorBuilder: (context, index) => const SizedBox(height: 10),
-              itemBuilder: (context, index) {
-                final session = sessions[index];
-                return CustomCard(
-                  child: InkWell(
-                    onTap: () => context.go(RoutePaths.aiChat),
-                    child: Row(
-                      children: [
-                        const CircleAvatar(
-                          backgroundColor: AppColors.primary,
-                          child: Icon(Icons.chat_bubble_outline_rounded, color: Colors.white, size: 20),
+                CustomCard(
+                  borderGradient: AppColors.primaryGradient,
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 56,
+                        height: 56,
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: AppColors.primaryGradient,
                         ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                session.title,
-                                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                '${session.messageCount} messages • ${session.lastMessagePreview}',
-                                style: Theme.of(context).textTheme.bodySmall,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ],
+                        child: Center(
+                          child: Text(
+                            '$privacyScore',
+                            style: const TextStyle(
+                                fontSize: 22, fontWeight: FontWeight.w900, color: Colors.white),
                           ),
                         ),
-                        const Icon(Icons.chevron_right_rounded, color: AppColors.primary),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Personal AI Privacy Rating',
+                              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '$criticalApps critical app(s) affecting your score across ${apps.length} packages.',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                );
-              },
-            ),
+                ),
 
-            const SizedBox(height: 30),
-          ],
-        ),
-      ),
+                const SizedBox(height: 24),
+
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Agent Sessions (${sessions.length})',
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                    ),
+                    TextButton(
+                      onPressed: () {
+                        agent.startNewSession();
+                        context.go(RoutePaths.aiChat);
+                      },
+                      child: const Text('+ New Chat'),
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 12),
+
+                ListView.separated(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: sessions.length,
+                  separatorBuilder: (context, index) => const SizedBox(height: 10),
+                  itemBuilder: (context, index) {
+                    final session = sessions[index];
+                    return CustomCard(
+                      child: InkWell(
+                        onTap: () => context.go(RoutePaths.aiChat),
+                        child: Row(
+                          children: [
+                            const CircleAvatar(
+                              backgroundColor: AppColors.primary,
+                              child: Icon(Icons.chat_bubble_outline_rounded,
+                                  color: Colors.white, size: 20),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    session.title,
+                                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    '${session.messageCount} messages • ${session.lastMessagePreview}',
+                                    style: Theme.of(context).textTheme.bodySmall,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const Icon(Icons.chevron_right_rounded, color: AppColors.primary),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+
+                const SizedBox(height: 30),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
 
-/// AI Threat Explainer & Video Player Screen
+/// AI Threat Explainer & Voice Narration Screen
 class AiThreatExplainerScreen extends StatefulWidget {
   final VoidCallback? onToggleTheme;
   final ThemeMode? currentThemeMode;
@@ -660,32 +867,32 @@ class AiThreatExplainerScreen extends StatefulWidget {
   State<AiThreatExplainerScreen> createState() => _AiThreatExplainerScreenState();
 }
 
-class _AiThreatExplainerScreenState extends State<AiThreatExplainerScreen>
-    with SingleTickerProviderStateMixin {
-  late TabController _tabController;
-  bool _isPlaying = true;
-  double _videoProgress = 0.45;
+class _AiThreatExplainerScreenState extends State<AiThreatExplainerScreen> {
+  bool _isPlaying = false;
 
-  @override
-  void initState() {
-    super.initState();
-    _tabController = TabController(length: 2, vsync: this);
-  }
-
-  @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
+  void _toggleNarration(String narrationText) async {
+    final voice = VoiceAssistantService();
+    if (_isPlaying) {
+      await voice.stopSpeaking();
+      setState(() => _isPlaying = false);
+    } else {
+      setState(() => _isPlaying = true);
+      await voice.speak(narrationText);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final apps = AppScannerService().cachedApps ?? MockData.installedApps;
+    final topThreat = apps.first;
     final video = MockData.sampleThreatVideo;
+    final narration =
+        '${topThreat.name} has a risk score of ${topThreat.riskScore} out of 100 and a network harm score of ${topThreat.networkRiskScore} out of 100. ${topThreat.threatDescription}';
 
     return Scaffold(
       appBar: CustomAppBar(
         title: 'AI Threat Explainer',
-        subtitle: video.appName,
+        subtitle: topThreat.name,
         showBackButton: true,
         onBackPressed: () => context.go(RoutePaths.aiChat),
       ),
@@ -700,71 +907,77 @@ class _AiThreatExplainerScreenState extends State<AiThreatExplainerScreen>
               child: Column(
                 children: [
                   Container(
-                    height: 210,
+                    height: 190,
                     width: double.infinity,
                     decoration: const BoxDecoration(
                       color: Colors.black,
                       borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
                     ),
-                    child: Stack(
-                      children: [
-                        Center(
-                          child: Column(
+                    child: Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 68,
+                            height: 68,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: AppColors.primary.withAlpha(180),
+                            ),
+                            child: IconButton(
+                              icon: Icon(
+                                _isPlaying
+                                    ? Icons.pause_circle_filled_rounded
+                                    : Icons.play_circle_fill_rounded,
+                                size: 44,
+                                color: Colors.white,
+                              ),
+                              onPressed: () => _toggleNarration(narration),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Container(
-                                width: 68,
-                                height: 68,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: AppColors.primary.withAlpha(180),
-                                ),
-                                child: IconButton(
-                                  icon: Icon(
-                                    _isPlaying
-                                        ? Icons.pause_circle_filled_rounded
-                                        : Icons.play_circle_fill_rounded,
-                                    size: 44,
-                                    color: Colors.white,
-                                  ),
-                                  onPressed: () => setState(() => _isPlaying = !_isPlaying),
-                                ),
-                              ),
-                              const SizedBox(height: 12),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  const Icon(Icons.graphic_eq_rounded, color: AppColors.secondary, size: 18),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    _isPlaying ? 'AI Voice Audio Playing...' : 'Playback Paused',
-                                    style: const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.bold),
-                                  ),
-                                ],
+                              const Icon(Icons.graphic_eq_rounded,
+                                  color: AppColors.secondary, size: 18),
+                              const SizedBox(width: 6),
+                              Text(
+                                _isPlaying ? 'Speaking Threat Briefing...' : 'Tap to Hear AI Briefing',
+                                style: const TextStyle(
+                                    color: Colors.white70, fontSize: 12, fontWeight: FontWeight.bold),
                               ),
                             ],
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                    child: Column(
-                      children: [
-                        Slider(
-                          value: _videoProgress,
-                          onChanged: (val) => setState(() => _videoProgress = val),
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Text(narration, style: Theme.of(context).textTheme.bodySmall),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            CustomCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Key Transcript Breakdown',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                  const SizedBox(height: 8),
+                  ...video.transcript.map(
+                    (seg) => Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Text(
+                        '[${seg.timestamp}] ${seg.text}',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: seg.isHighlight ? FontWeight.bold : FontWeight.normal,
                         ),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            const Text('01:42', style: TextStyle(fontFamily: 'monospace', fontSize: 11)),
-                            Text(video.title, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-                            Text(video.duration, style: const TextStyle(fontFamily: 'monospace', fontSize: 11)),
-                          ],
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ],
@@ -784,7 +997,7 @@ class _AiThreatExplainerScreenState extends State<AiThreatExplainerScreen>
   }
 }
 
-/// How to Fix Screen (Step-by-Step Remediation)
+/// How to Fix Screen (Autonomous Agent Step-by-Step Remediation)
 class AiFixRecommendationsScreen extends StatefulWidget {
   final VoidCallback? onToggleTheme;
   final ThemeMode? currentThemeMode;
@@ -796,18 +1009,58 @@ class AiFixRecommendationsScreen extends StatefulWidget {
 }
 
 class _AiFixRecommendationsScreenState extends State<AiFixRecommendationsScreen> {
-  final List<bool> _stepCompleted = [true, false, false, false];
+  final List<bool> _stepCompleted = [false, false, false, false];
+  bool _running = false;
+
+  Future<void> _executeOneTapFixAll() async {
+    setState(() => _running = true);
+    final apps = AppScannerService().cachedApps ?? MockData.installedApps;
+    final threats =
+        apps.where((a) => a.riskLevel == RiskLevel.critical || a.riskLevel == RiskLevel.high).toList();
+    for (final app in threats) {
+      QuarantineService().quarantineApp(app);
+    }
+    final netService = NetworkSecurityService();
+    final audit = netService.lastAudit ?? await netService.auditNetworks(scannedApps: apps);
+    for (final net in audit.detectedNetworks.where((n) => n.riskLevel == RiskLevel.critical && !n.isBlocked)) {
+      netService.toggleBlockNetwork(net.id);
+    }
+    SecurityStateService().recalculateScoreAfterMitigation(apps);
+    SecurityStateService().updateSettings(() {
+      SecurityStateService().autoQuarantineCritical = true;
+      SecurityStateService().smsOtpShieldEnabled = true;
+    });
+
+    if (!mounted) return;
+    setState(() {
+      _running = false;
+      for (int i = 0; i < _stepCompleted.length; i++) {
+        _stepCompleted[i] = true;
+      }
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+            'Agent isolated ${threats.length} threat(s), blocked critical networks, and enabled shields!'),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final video = MockData.sampleThreatVideo;
+    final steps = const [
+      'Quarantine all critical & high-risk installed apps',
+      'Block critical-score harming networks & cleartext endpoints',
+      'Enable Auto-Quarantine & Banking SMS OTP Shield',
+      'Recalculate device protection score & log audit',
+    ];
 
     return Scaffold(
       appBar: CustomAppBar(
-        title: 'Interactive Remediation',
-        subtitle: 'Fix Threat: ${video.appName}',
+        title: 'Autonomous AI Remediation',
+        subtitle: 'Step-by-Step & One-Tap Agent Fix',
         showBackButton: true,
-        onBackPressed: () => context.go(RoutePaths.aiThreatExplainer),
+        onBackPressed: () => context.go(RoutePaths.aiChat),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20.0),
@@ -829,11 +1082,14 @@ class _AiFixRecommendationsScreenState extends State<AiFixRecommendationsScreen>
                       children: [
                         Text(
                           'AI-Assisted 4-Step Remediation',
-                          style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleSmall
+                              ?.copyWith(fontWeight: FontWeight.bold),
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Follow step-by-step actions or trigger automated AI resolution script.',
+                          'Execute all remediation steps automatically with the SecureShield Agent.',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],
@@ -842,21 +1098,26 @@ class _AiFixRecommendationsScreenState extends State<AiFixRecommendationsScreen>
                 ],
               ),
             ),
+            const SizedBox(height: 16),
+            CustomCard(
+              child: Column(
+                children: List.generate(steps.length, (i) {
+                  return CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: _stepCompleted[i],
+                    activeColor: AppColors.riskSafe,
+                    onChanged: (v) => setState(() => _stepCompleted[i] = v ?? false),
+                    title: Text(steps[i], style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                  );
+                }),
+              ),
+            ),
             const SizedBox(height: 24),
             CustomButton(
-              text: 'Execute One-Tap Automated AI Fix-All',
+              text: _running ? 'Executing Agent Fixes...' : 'Execute One-Tap Automated AI Fix-All',
               variant: CustomButtonVariant.primary,
               icon: const Icon(Icons.auto_fix_high_rounded),
-              onPressed: () {
-                setState(() {
-                  for (int i = 0; i < _stepCompleted.length; i++) {
-                    _stepCompleted[i] = true;
-                  }
-                });
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Automated AI Fix Script Executed Successfully!')),
-                );
-              },
+              onPressed: _running ? null : _executeOneTapFixAll,
             ),
           ],
         ),
@@ -866,115 +1127,121 @@ class _AiFixRecommendationsScreenState extends State<AiFixRecommendationsScreen>
 }
 
 /// AI Avatar Customization & Voice Settings Screen (#26)
-class AiAvatarCustomizationScreen extends StatefulWidget {
+class AiAvatarCustomizationScreen extends StatelessWidget {
   final VoidCallback? onToggleTheme;
   final ThemeMode? currentThemeMode;
 
   const AiAvatarCustomizationScreen({super.key, this.onToggleTheme, this.currentThemeMode});
 
   @override
-  State<AiAvatarCustomizationScreen> createState() => _AiAvatarCustomizationScreenState();
-}
-
-class _AiAvatarCustomizationScreenState extends State<AiAvatarCustomizationScreen> {
-  String _selectedPersonality = 'Cyber Guardian';
-  final String _selectedVoice = 'Female (En-US Neural)';
-  bool _isPlayingAudio = false;
-
-  final List<Map<String, dynamic>> _personalities = [
-    {
-      'name': 'Cyber Guardian',
-      'role': 'Proactive Defense Specialist',
-      'icon': Icons.shield_rounded,
-      'color': AppColors.primary,
-    },
-    {
-      'name': 'Security Analyst',
-      'role': 'Technical CVE & Code Auditor',
-      'icon': Icons.analytics_rounded,
-      'color': AppColors.secondary,
-    },
-    {
-      'name': 'Friendly Assistant',
-      'role': 'Plain Language Cyber Guide',
-      'icon': Icons.face_rounded,
-      'color': AppColors.riskSafe,
-    },
-    {
-      'name': 'Stealth AI',
-      'role': 'Zero-Logs Privacy Specialist',
-      'icon': Icons.security_rounded,
-      'color': AppColors.riskCritical,
-    },
-  ];
-
-  @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: CustomAppBar(
-        title: 'AI Avatar & Voice Customization',
-        subtitle: 'Personality • TTS Accents • Speech Visualizer',
-        showBackButton: true,
-        onBackPressed: () => context.go(RoutePaths.aiChat),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Preview Card
-            CustomCard(
-              borderGradient: AppColors.primaryGradient,
-              child: Column(
-                children: [
-                  CircleAvatar(
-                    radius: 44,
-                    backgroundColor: AppColors.primary.withAlpha(40),
-                    child: const Icon(Icons.auto_awesome_rounded, size: 52, color: AppColors.primary),
+    final voice = VoiceAssistantService();
+
+    final personalities = const [
+      {
+        'name': 'Cyber Guardian',
+        'role': 'Proactive Defense Specialist',
+        'icon': Icons.shield_rounded,
+        'color': AppColors.primary,
+      },
+      {
+        'name': 'Security Analyst',
+        'role': 'Technical CVE & Network Auditor',
+        'icon': Icons.analytics_rounded,
+        'color': AppColors.secondary,
+      },
+      {
+        'name': 'Friendly Assistant',
+        'role': 'Plain Language Cyber Guide',
+        'icon': Icons.face_rounded,
+        'color': AppColors.riskSafe,
+      },
+      {
+        'name': 'Stealth AI',
+        'role': 'Zero-Logs Privacy Specialist',
+        'icon': Icons.security_rounded,
+        'color': AppColors.riskCritical,
+      },
+    ];
+
+    return AnimatedBuilder(
+      animation: voice,
+      builder: (context, _) {
+        return Scaffold(
+          appBar: CustomAppBar(
+            title: 'AI Avatar & Voice Customization',
+            subtitle: 'Agent Persona • Native TTS Speed • Speech Settings',
+            showBackButton: true,
+            onBackPressed: () => context.go(RoutePaths.aiChat),
+          ),
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(20.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                CustomCard(
+                  borderGradient: AppColors.primaryGradient,
+                  child: Column(
+                    children: [
+                      CircleAvatar(
+                        radius: 40,
+                        backgroundColor: AppColors.primary.withAlpha(40),
+                        child: const Icon(Icons.auto_awesome_rounded, size: 46, color: AppColors.primary),
+                      ),
+                      const SizedBox(height: 12),
+                      Text(voice.selectedPersonality,
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                      Text('Speech Rate: ${voice.speechRate.toStringAsFixed(1)}x',
+                          style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                      Slider(
+                        value: voice.speechRate,
+                        min: 0.6,
+                        max: 1.5,
+                        divisions: 9,
+                        onChanged: voice.setSpeechRate,
+                      ),
+                      CustomButton(
+                        text: 'Test Agent Voice 🔊',
+                        variant: CustomButtonVariant.outline,
+                        onPressed: () {
+                          voice.speak(
+                              'Hello, I am ${voice.selectedPersonality}. Your SecureShield autonomous agent is monitoring all apps and networks.');
+                        },
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 12),
-                  Text(_selectedPersonality, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                  Text('Voice: $_selectedVoice', style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                  const SizedBox(height: 16),
-                  CustomButton(
-                    text: _isPlayingAudio ? 'Playing Sample Voice...' : 'Test Speech Sample 🔊',
-                    variant: CustomButtonVariant.outline,
-                    onPressed: () {
-                      setState(() => _isPlayingAudio = true);
-                      Future.delayed(const Duration(seconds: 2), () {
-                        if (mounted) setState(() => _isPlayingAudio = false);
-                      });
-                    },
-                  ),
-                ],
-              ),
+                ),
+                const SizedBox(height: 24),
+                Text('Select AI Personality:',
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
+                const SizedBox(height: 10),
+                Column(
+                  children: personalities.map((p) {
+                    final name = p['name'] as String;
+                    final isSelected = name == voice.selectedPersonality;
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      child: CustomCard(
+                        borderGradient: isSelected ? AppColors.primaryGradient : null,
+                        padding: const EdgeInsets.all(12),
+                        child: ListTile(
+                          leading: Icon(p['icon'] as IconData, color: p['color'] as Color),
+                          title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                          subtitle: Text(p['role'] as String, style: const TextStyle(fontSize: 11)),
+                          trailing: isSelected
+                              ? const Icon(Icons.check_circle_rounded, color: AppColors.primary)
+                              : null,
+                          onTap: () => voice.setPersonality(name),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ],
             ),
-            const SizedBox(height: 24),
-            Text('Select AI Personality:', style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 10),
-            Column(
-              children: _personalities.map((p) {
-                final isSelected = p['name'] == _selectedPersonality;
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  child: CustomCard(
-                    borderGradient: isSelected ? AppColors.primaryGradient : null,
-                    padding: const EdgeInsets.all(12),
-                    child: ListTile(
-                      leading: Icon(p['icon'] as IconData, color: p['color'] as Color),
-                      title: Text(p['name'] as String, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                      subtitle: Text(p['role'] as String, style: const TextStyle(fontSize: 11)),
-                      trailing: isSelected ? const Icon(Icons.check_circle_rounded, color: AppColors.primary) : null,
-                      onTap: () => setState(() => _selectedPersonality = p['name'] as String),
-                    ),
-                  ),
-                );
-              }).toList(),
-            ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 }
-
