@@ -72,25 +72,21 @@ jobs:
 
       # 5. Run Trivy Vulnerability, Misconfiguration & Secret Scan
       - name: Run Trivy Filesystem Scan
-        uses: aquasecurity/trivy-action@0.28.0
         continue-on-error: true
-        with:
-          scan-type: 'fs'
-          scan-ref: '.'
-          scanners: 'vuln,misconfig,secret'
-          format: 'json'
-          output: 'Vulnerability Test Results/trivy-results.json'
-          exit-code: '0'
+        run: |
+          mkdir -p "Vulnerability Test Results"
+          docker run --rm -v "${{ github.workspace }}:/src" aquasec/trivy:latest fs /src \
+            --scanners vuln,misconfig,secret --format json \
+            --output "/src/Vulnerability Test Results/trivy-results.json" --exit-code 0 || true
 
       # 6. Run OWASP Dependency-Check
       - name: Run OWASP Dependency-Check Scan
         continue-on-error: true
-        uses: dependency-check/Dependency-Check_Action@main
-        with:
-          project: 'SecureShieldX'
-          path: '.'
-          format: 'JSON'
-          out: 'Vulnerability Test Results/owasp-dependency-check.json'
+        run: |
+          mkdir -p "Vulnerability Test Results"
+          timeout 180 docker run --rm -v "${{ github.workspace }}:/src" owasp/dependency-check:latest \
+            --project "SecureShieldX" --scan /src --format JSON \
+            --out "/src/Vulnerability Test Results/owasp-dependency-check.json" || true
 
       # 7. Run Non-Destructive API/Web DAST Checks
       - name: Run Non-Destructive DAST Checks (Detection Only)
