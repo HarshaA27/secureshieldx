@@ -1,0 +1,128 @@
+name: Security Review & DevSecOps Pipeline
+
+on:
+  push:
+    branches: [ main, master, develop ]
+  pull_request:
+    branches: [ main, master, develop ]
+  workflow_dispatch:
+    inputs:
+      target_api_url:
+        description: 'Optional running API/Web URL for non-destructive DAST checks'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+  security-events: write
+  pull-requests: write
+
+jobs:
+  security-review:
+    name: Automated Polyglot SAST, Dependencies, Secrets, OWASP & DAST
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js 20 & Install ExcelJS
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Scripts & Reporting Dependencies
+        run: npm --prefix scripts install
+
+      # 1. Auto-detect backend / project technology stack & discover endpoints
+      - name: Detect Backend Stack & Discover Endpoints
+        id: detect_stack
+        run: |
+          chmod +x scripts/security/detect_stack.sh
+          ./scripts/security/detect_stack.sh
+          node scripts/security/detect_stack.js
+
+      # 2. GitHub Dependency Review on Pull Requests
+      - name: GitHub Dependency Review (PRs)
+        if: github.event_name == 'pull_request'
+        uses: actions/dependency-review-action@v4
+        continue-on-error: true
+        with:
+          fail-on-severity: critical
+
+      # 3. Run SAST Scan (Semgrep adapted to detected stack)
+      - name: Run Semgrep SAST Scan
+        continue-on-error: true
+        run: |
+          mkdir -p "Vulnerability Test Results"
+          docker run --rm -v "${{ github.workspace }}:/src" -w /src returntocorp/semgrep:latest \
+            semgrep scan ${{ steps.detect_stack.outputs.semgrep_args }} \
+            --json --output "Vulnerability Test Results/semgrep-results.json" || true
+
+      # 4. Run Secret Scan (Gitleaks)
+      - name: Run Gitleaks Secret Scan
+        continue-on-error: true
+        run: |
+          mkdir -p "Vulnerability Test Results"
+          docker run --rm -v "${{ github.workspace }}:/repo" zricethezav/gitleaks:latest \
+            detect --source="/repo" --report-format=json \
+            --report-path="/repo/Vulnerability Test Results/gitleaks-results.json" --exit-code 0 || true
+
+      # 5. Run Trivy Vulnerability, Misconfiguration & Secret Scan
+      - name: Run Trivy Filesystem Scan
+        continue-on-error: true
+        run: |
+          mkdir -p "Vulnerability Test Results"
+          docker run --rm -v "${{ github.workspace }}:/src" aquasec/trivy:latest fs /src \
+            --scanners vuln,misconfig,secret --format json \
+            --output "/src/Vulnerability Test Results/trivy-results.json" --exit-code 0 || true
+
+      # 6. Run OWASP Dependency-Check
+      - name: Run OWASP Dependency-Check Scan
+        continue-on-error: true
+        run: |
+          mkdir -p "Vulnerability Test Results"
+          timeout 180 docker run --rm -v "${{ github.workspace }}:/src" owasp/dependency-check:latest \
+            --project "SecureShieldX" --scan /src --format JSON \
+            --out "/src/Vulnerability Test Results/owasp-dependency-check.json" || true
+
+      # 7. Run Non-Destructive API/Web DAST Checks
+      - name: Run Non-Destructive DAST Checks (Detection Only)
+        env:
+          TARGET_API_URL: ${{ github.event.inputs.target_api_url || vars.TARGET_API_URL }}
+        run: node scripts/security/dast_non_destructive.js
+
+      # 8. Run 75-Case Security Suite & Generate All Reports (MD, HTML & ExcelJS)
+      - name: Generate Security, Endpoint, Dependency & Master Excel Reports
+        run: |
+          node security-tests/tests/security-75-suite.js
+          node scripts/generate-all-reports.js
+
+      # 9. Publish GitHub Action Summary
+      - name: Publish GitHub Action Summary
+        if: always()
+        run: |
+          {
+            echo "## Security Review Summary"
+            echo ""
+            echo "**Detected Stacks:** \`${{ steps.detect_stack.outputs.stacks }}\`"
+            echo ""
+            cat "Vulnerability Test Results/executive-summary.md"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # 10. Upload All Security & Master QA Artifacts
+      - name: Upload Security & Consolidated Report Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-and-qa-reports
+          path: |
+            Vulnerability Test Results/
+            reports/
+          retention-days: 30
+
+      # 11. Fail Workflow ONLY if Critical Vulnerabilities Are Detected
+      - name: Enforce Critical-Only Vulnerability Gate
+        run: node scripts/security/generate_security_reports.js --gate

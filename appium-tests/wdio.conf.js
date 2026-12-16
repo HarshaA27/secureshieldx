@@ -1,43 +1,28 @@
 /**
  * WebdriverIO / Appium Configuration File
- * SecureShieldX Mobile E2E Testing Suite
+ * Supports Android (UiAutomator2) & iOS (XCUITest) via PLATFORM env variable.
  */
 
 const path = require('path');
+const { buildCapabilities, getAppiumConnection } = require('./utils/driverHelper');
+const { captureScreenshot } = require('./utils/screenshotHelper');
+const logger = require('./utils/logger');
+
+const conn = getAppiumConnection();
 
 exports.config = {
-    // Appium Runner Configuration
     runner: 'local',
-    port: 4723,
-    path: '/',
+    hostname: conn.hostname,
+    port: conn.port,
+    path: conn.path,
 
-    // Spec Files
-    specs: [
-        './tests/**/*.js'
-    ],
+    specs: ['./tests/app-e2e-tests.js'],
     exclude: [],
 
-    // Capabilities (Android & iOS Devices)
-    maxInstances: 1,
-    capabilities: [{
-        // Android Device Configuration
-        platformName: 'Android',
-        'appium:automationName': 'UiAutomator2',
-        'appium:deviceName': 'Android Emulator',
-        'appium:platformVersion': '14.0',
-        'appium:app': path.join(__dirname, '../build/app/outputs/flutter-apk/app-release.apk'),
-        'appium:appPackage': 'com.secureshieldx.secureshieldx',
-        'appium:appActivity': '.MainActivity',
-        'appium:noReset': false,
-        'appium:fullReset': false,
-        'appium:autoGrantPermissions': true,
-        'appium:newCommandTimeout': 300,
-        'appium:ensureWebviewsHavePages': true,
-        'appium:nativeWebScreenshot': true
-    }],
+    maxInstances: parseInt(process.env.APPIUM_MAX_INSTANCES || '1', 10),
+    capabilities: [buildCapabilities(process.env.PLATFORM || 'android')],
 
-    // Test Framework Options
-    logLevel: 'info',
+    logLevel: process.env.APPIUM_LOG_LEVEL || 'info',
     bail: 0,
     baseUrl: 'http://localhost',
     waitforTimeout: 15000,
@@ -52,12 +37,13 @@ exports.config = {
         timeout: 120000
     },
 
-    // Hooks
-    afterTest: async function (test, context, { error, result, duration, passed, retries }) {
+    beforeSession: function () {
+        logger.info(`Starting Appium WebdriverIO session (${process.env.PLATFORM || 'android'})`);
+    },
+
+    afterTest: async function (test, context, { passed }) {
         if (!passed) {
-            const filepath = `./screenshots/FAILED_${test.title.replace(/\s+/g, '_')}_${Date.now()}.png`;
-            await browser.saveScreenshot(filepath);
-            console.log(`Saved screenshot for failed test: ${filepath}`);
+            await captureScreenshot(browser, `FAILED_${test.title}`);
         }
     }
 };

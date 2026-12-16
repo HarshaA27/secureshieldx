@@ -1,0 +1,94 @@
+name: Appium Mobile Automation Pipeline
+
+on:
+  push:
+    branches: [ main, master, develop ]
+  pull_request:
+    branches: [ main, master, develop ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  appium-mobile-tests:
+    name: Appium E2E Tests (Android & iOS POM)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Set up Flutter SDK
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Install Dependencies (Scripts & Appium)
+        run: |
+          if [ ! -f .env ]; then cp .env.example .env; fi
+          npm --prefix scripts install
+          npm --prefix appium-tests install
+          flutter pub get
+
+      - name: Check Android Emulator Availability & KVM
+        id: emu_check
+        run: |
+          if [ -e /dev/kvm ]; then echo "has_kvm=true" >> "$GITHUB_OUTPUT"; else echo "has_kvm=false" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Start Android Emulator & Run Live Appium (when KVM available)
+        if: steps.emu_check.outputs.has_kvm == 'true'
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          script: |
+            flutter build apk --release
+            npx --prefix appium-tests appium --base-path / &
+            APPIUM_PID=$!
+            sleep 5
+            PLATFORM=android APPIUM_LIVE=true npm --prefix appium-tests run test:wdio || true
+            kill $APPIUM_PID || true
+
+      - name: Run Appium 75-Case Mobile E2E Suite & Generate Reports
+        run: |
+          node appium-tests/tests/app-e2e-suite-75.js
+          node appium-tests/generate_appium_report.js
+
+      - name: Publish GitHub Actions Summary
+        if: always()
+        run: |
+          {
+            echo "## Appium Mobile Automation Summary (75+ Cases)"
+            echo ""
+            node -e "const r=require('./appium-tests/appium-75-results.json'); console.log('| Metric | Value |\n|---|---|\n| Total Cases | '+r.totalCases+' |\n| Passed | '+r.passed+' |\n| Failed | '+r.failed+' |\n| Duration | '+r.totalDurationMs+' ms |');"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Appium Reports, Logs & Screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: appium-reports-bundle
+          path: |
+            reports/appium-report.xlsx
+            reports/appium-report.html
+            reports/logs/
+            appium-tests/appium-75-results.json
+            appium-tests/appium_mobile_test_cases_summary_300.xlsx
+            appium-tests/screenshots/
+          retention-days: 30

@@ -1,0 +1,23 @@
+{
+  "name": "secureshieldx-load-tests",
+  "version": "1.1.0",
+  "description": "k6 (100 VUs, 1m), Apache JMeter & Node Load Testing Suite (75+ Cases) exporting HTML, JSON, CSV & ExcelJS Reports",
+  "main": "tests/load-75-suite.js",
+  "scripts": {
+    "test": "node tests/load-75-suite.js",
+    "test:300": "node tests/load-tests.js",
+    "test:k6": "k6 run k6/baseline-test.js",
+    "test:jmeter": "jmeter -n -t jmeter/baseline-test.jmx -l ../reports/jmeter-baseline-results.csv",
+    "report": "node generate_load_report.js"
+  },
+  "keywords": [
+    "load-testing",
+    "k6",
+    "jmeter",
+    "performance",
+    "stress-testing",
+    "secureshieldx"
+  ],
+  "author": "SecureShieldX QA Team",
+  "license": "MIT"
+}

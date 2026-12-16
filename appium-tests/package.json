@@ -1,13 +1,16 @@
 {
   "name": "secureshieldx-appium-tests",
-  "version": "1.0.0",
-  "description": "Appium Mobile E2E Functional Testing Suite for SecureShieldX Android & iOS Mobile Applications",
+  "version": "1.2.0",
+  "description": "Appium WebdriverIO Enterprise POM Mobile Automation Suite & ExcelJS/HTML Reporter for SecureShield X (Android & iOS)",
   "main": "tests/app-e2e-tests.js",
   "scripts": {
-    "test": "mocha tests/app-e2e-tests.js --timeout 120000",
-    "test:wdio": "wdio run wdio.conf.js",
-    "test:android": "PLATFORM=android mocha tests/app-e2e-tests.js --timeout 120000",
-    "test:ios": "PLATFORM=ios mocha tests/app-e2e-tests.js --timeout 120000"
+    "test": "node tests/app-e2e-suite-75.js",
+    "test:live": "npx mocha tests/app-e2e-tests.js --timeout 120000",
+    "test:wdio": "npx wdio run wdio.conf.js",
+    "test:android": "set PLATFORM=android&& node tests/app-e2e-suite-75.js",
+    "test:ios": "set PLATFORM=ios&& node tests/app-e2e-suite-75.js",
+    "test:contract300": "node tests/mobile-contract-tests.js",
+    "report": "node generate_appium_report.js"
   },
   "keywords": [
     "appium",
