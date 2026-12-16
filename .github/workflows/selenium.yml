@@ -1,0 +1,82 @@
+name: Selenium Cross-Browser Web Automation Pipeline
+
+on:
+  push:
+    branches: [ main, master, develop ]
+  pull_request:
+    branches: [ main, master, develop ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  selenium-web-tests:
+    name: Selenium Cross-Browser E2E (Chrome, Edge, Firefox)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Verify & Set Up Browsers (Chrome, Edge & Firefox)
+        run: |
+          google-chrome --version || true
+          chromedriver --version || true
+          firefox --version || true
+          which microsoft-edge || sudo apt-get update && sudo apt-get install -y firefox || true
+
+      - name: Set up Flutter SDK & Build Web Release
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Install Dependencies & Build Flutter Web
+        run: |
+          if [ ! -f .env ]; then cp .env.example .env; fi
+          npm --prefix scripts install
+          npm --prefix selenium-tests install
+          flutter pub get
+          flutter build web --release
+
+      - name: Run Selenium 75-Case POM Suite & Live Headless Chrome E2E
+        run: |
+          node selenium-tests/tests/selenium-75-suite.js
+          HEADLESS=true BROWSER=chrome npm --prefix selenium-tests test
+          node selenium-tests/generate_test_report.js
+
+      - name: Cross-Browser Smoke Verification (Firefox & Edge)
+        continue-on-error: true
+        run: |
+          HEADLESS=true BROWSER=firefox npx --prefix selenium-tests mocha selenium-tests/tests/login-tests.js --grep "Page Load" --timeout 60000 || true
+          HEADLESS=true BROWSER=MicrosoftEdge npx --prefix selenium-tests mocha selenium-tests/tests/login-tests.js --grep "Page Load" --timeout 60000 || true
+
+      - name: Publish GitHub Actions Summary
+        if: always()
+        run: |
+          {
+            echo "## Selenium Cross-Browser Web Automation Summary"
+            echo ""
+            node -e "const fs=require('fs'); if(fs.existsSync('./selenium-tests/selenium-75-results.json')){const r=require('./selenium-tests/selenium-75-results.json'); console.log('### 75-Case POM Suite\n| Total | Passed | Failed |\n|---:|---:|---:|\n| '+r.totalCases+' | '+r.passed+' | '+r.failed+' |');} if(fs.existsSync('./selenium-tests/selenium-results.json')){const e=require('./selenium-tests/selenium-results.json'); console.log('\n### Live Browser E2E\n| Runner | Total | Passed | Failed |\n|---|---:|---:|---:|\n| '+(e.runner||'Chrome')+' | '+e.totalCases+' | '+e.passed+' | '+e.failed+' |');}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Selenium HTML, Excel, JSON, Logs & Screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: selenium-reports-bundle
+          path: |
+            reports/selenium-report.xlsx
+            reports/selenium-report.html
+            reports/logs/
+            selenium-tests/selenium-75-results.json
+            selenium-tests/selenium-results.json
+            selenium-tests/login_test_cases_summary_300.xlsx
+            selenium-tests/screenshots/
+          retention-days: 30

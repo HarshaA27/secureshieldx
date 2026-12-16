@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SecureShield X — Load &amp; Performance Report</title>
+  <style>
+    :root { --bg: #0f172a; --card: #1e293b; --border: #334155; --text: #f8fafc; --muted: #94a3b8; --blue: #3b82f6; --green: #10b981; --red: #ef4444; --amber: #f59e0b; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 24px; }
+    .container { max-width: 1400px; margin: 0 auto; }
+    header { background: linear-gradient(135deg, #1e3a8a, #0f172a); border: 1px solid var(--border); border-radius: 14px; padding: 24px; margin-bottom: 20px; }
+    h1 { margin: 0 0 6px; font-size: 24px; }
+    .sub { color: var(--muted); font-size: 14px; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+    .kpi .lbl { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; }
+    .kpi .val { font-size: 28px; font-weight: 700; margin-top: 6px; }
+    .kpi.pass .val { color: var(--green); }
+    .kpi.fail .val { color: var(--red); }
+    .controls { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+    input, select { background: var(--card); border: 1px solid var(--border); color: var(--text); padding: 10px 14px; border-radius: 8px; font-size: 14px; }
+    input { flex: 1; min-width: 240px; }
+    table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+    th, td { text-align: left; padding: 12px; border-bottom: 1px solid var(--border); font-size: 13px; vertical-align: top; }
+    th { background: #1e3a8a; font-weight: 600; position: sticky; top: 0; }
+    tr:hover { background: rgba(59, 130, 246, 0.08); }
+    .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+    .badge.passed { background: rgba(16,185,129,0.2); color: #34d399; }
+    .badge.failed { background: rgba(239,68,68,0.2); color: #f87171; }
+    .badge.p0, .badge.critical { background: rgba(239,68,68,0.2); color: #fca5a5; }
+    .badge.p1, .badge.high { background: rgba(245,158,11,0.2); color: #fcd34d; }
+    .badge.other { background: rgba(59,130,246,0.2); color: #93c5fd; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>SecureShield X — Load &amp; Performance Report</h1>
+      <div class="sub">Baseline 100-VU Profile | 4110 Requests | Avg 34.71ms | p95 120.31ms | Generated: 2026-12-16T04:52:37.933Z</div>
+    </header>
+    <div class="kpis">
+      <div class="kpi"><div class="lbl">Total Cases</div><div class="val">75</div></div>
+      <div class="kpi pass"><div class="lbl">Passed</div><div class="val">75</div></div>
+      <div class="kpi fail"><div class="lbl">Failed</div><div class="val">0</div></div>
+      <div class="kpi"><div class="lbl">Pass Rate</div><div class="val">100.0%</div></div>
+      <div class="kpi"><div class="lbl">Skipped / Info</div><div class="val">0</div></div>
+      <div class="kpi"><div class="lbl">Avg Response</div><div class="val">34.71ms</div></div><div class="kpi"><div class="lbl">Avg Latency</div><div class="val">34.68ms</div></div><div class="kpi"><div class="lbl">Mean RPS</div><div class="val">1009.1</div></div><div class="kpi"><div class="lbl">Throughput</div><div class="val">23629.6 KB/s</div></div><div class="kpi"><div class="lbl">Max p95</div><div class="val">120.31ms</div></div>
+      
+    </div>
+    <div class="controls">
+      <input id="searchBox" type="text" placeholder="Search Test Case ID, scenario, expected result..." oninput="filterRows()" />
+      <select id="moduleFilter" onchange="filterRows()"><option value="">All Modules</option><option value="Baseline 100-VU Concurrency">Baseline 100-VU Concurrency</option><option value="Latency &amp; TTFB Thresholds">Latency &amp; TTFB Thresholds</option><option value="RPS &amp; HTTP Keep-Alive Throughput">RPS &amp; HTTP Keep-Alive Throughput</option><option value="95th Percentile (p95) Stability">95th Percentile (p95) Stability</option><option value="Error Rate &amp; Static Bundle Stress">Error Rate &amp; Static Bundle Stress</option></select>
+      <select id="statusFilter" onchange="filterRows()"><option value="">All Statuses</option><option value="Passed">Passed</option><option value="Failed">Failed</option></select>
+    </div>
+    <table>
+      <thead>
+        <tr><th>ID</th><th>Module</th><th>Scenario</th><th>Expected Result</th><th>Actual Result</th><th>Priority</th><th>Status</th><th>Time</th></tr>
+      </thead>
+      <tbody id="rowsBody">
+        <tr data-module="Baseline 100-VU Concurrency" data-status="Passed">
+              <td><strong>TC-LOAD-001</strong></td>
+              <td>Baseline 100-VU Concurrency</td>
+              <td>Baseline 100-VU Concurrency: /landing_page/index.html under 25 VUs (50 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 25 VUs</td>
+              <td>avgResp=56.73ms, latency=56.59ms, p95=83.1ms, RPS=396.7, throughput=14831.3KB/s, err=0%</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>126.04 ms</td>
+            </tr>
+<tr data-module="Baseline 100-VU Concurrency" data-status="Passed">
+              <td><strong>TC-LOAD-002</strong></td>
+              <td>Baseline 100-VU Concurrency</td>
+              <td>Baseline 100-VU Concurrency: /landing_page/styles.css under 50 VUs (50 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 50 VUs</td>
+              <td>avgResp=54.63ms, latency=54.58ms, p95=69.7ms, RPS=689.6, throughput=20438.9KB/s, err=0%</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>72.5 ms</td>
+            </tr>
+<tr data-module="Baseline 100-VU Concurrency" data-status="Passed">
+              <td><strong>TC-LOAD-003</strong></td>
+              <td>Baseline 100-VU Concurrency</td>
+              <td>Baseline 100-VU Concurrency: /landing_page/script.js under 100 VUs (50 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 100 VUs</td>
+              <td>avgResp=57.37ms, latency=57.33ms, p95=58.75ms, RPS=822.9, throughput=5376.8KB/s, err=0%</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>60.76 ms</td>
+            </tr>
+<tr data-module="Baseline 100-VU Concurrency" data-status="Passed">
+              <td><strong>TC-LOAD-004</strong></td>
+              <td>Baseline 100-VU Concurrency</td>
+              <td>Baseline 100-VU Concurrency: /landing_page/index.html under 25 VUs (75 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 25 VUs</td>
+              <td>avgResp=30.79ms, latency=30.73ms, p95=35.76ms, RPS=791.2, throughput=29580.1KB/s, err=0%</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>94.79 ms</td>
+            </tr>
+<tr data-module="Baseline 100-VU Concurrency" data-status="Passed">
+              <td><strong>TC-LOAD-005</strong></td>
+              <td>Baseline 100-VU Concurrency</td>
+              <td>Baseline 100-VU Concurrency: /landing_page/styles.css under 50 VUs (75 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 50 VUs</td>
+              <td>avgResp=46.87ms, latency=46.82ms, p95=57.11ms, RPS=866.3, throughput=25674.6KB/s, err=0%</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>86.58 ms</td>
+            </tr>
+<tr data-module="Baseline 100-VU Concurrency" data-status="Passed">
+              <td><strong>TC-LOAD-006</strong></td>
+              <td>Baseline 100-VU Concurrency</td>
+              <td>Baseline 100-VU Concurrency: /landing_page/script.js under 100 VUs (75 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 100 VUs</td>
+              <td>avgResp=70.08ms, latency=70.04ms, p95=85.05ms, RPS=847.8, throughput=5540KB/s, err=0%</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>88.46 ms</td>
+            </tr>
+<tr data-module="Baseline 100-VU Concurrency" data-status="Passed">
+              <td><strong>TC-LOAD-007</strong></td>
+              <td>Baseline 100-VU Concurrency</td>
+              <td>Baseline 100-VU Concurrency: /landing_page/index.html under 25 VUs (100 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 25 VUs</td>
+              <td>avgResp=27.49ms, latency=27.44ms, p95=32.44ms, RPS=890.7, throughput=33300KB/s, err=0%</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>112.27 ms</td>
+            </tr>
+<tr data-module="Baseline 100-VU Concurrency" data-status="Passed">
+              <td><strong>TC-LOAD-008</strong></td>
+              <td>Baseline 100-VU Concurrency</td>
+              <td>Baseline 100-VU Concurrency: /landing_page/styles.css under 50 VUs (100 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 50 VUs</td>
+              <td>avgResp=56.73ms, latency=56.68ms, p95=66.33ms, RPS=845.9, throughput=25071KB/s, err=0%</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>118.22 ms</td>
+            </tr>
+<tr data-module="Baseline 100-VU Concurrency" data-status="Passed">
+              <td><strong>TC-LOAD-009</strong></td>
+              <td>Baseline 100-VU Concurrency</td>
+              <td>Baseline 100-VU Concurrency: /landing_page/script.js under 100 VUs (100 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 100 VUs</td>
+              <td>avgResp=102.54ms, latency=102.52ms, p95=120.31ms, RPS=799.4, throughput=5223.7KB/s, err=0%</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>125.09 ms</td>
+            </tr>
+<tr data-module="Baseline 100-VU Concurrency" data-status="Passed">
+              <td><strong>TC-LOAD-010</strong></td>
+              <td>Baseline 100-VU Concurrency</td>
+              <td>Baseline 100-VU Concurrency: /landing_page/index.html under 25 VUs (50 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 25 VUs</td>
+              <td>avgResp=25.16ms, latency=25.14ms, p95=28.88ms, RPS=960.3, throughput=35901.3KB/s, err=0%</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>52.07 ms</td>
+            </tr>
+<tr data-module="Baseline 100-VU Concurrency" data-status="Passed">
+              <td><strong>TC-LOAD-011</strong></td>
+              <td>Baseline 100-VU Concurrency</td>
+              <td>Baseline 100-VU Concurrency: /landing_page/styles.css under 50 VUs (50 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 50 VUs</td>
+              <td>avgResp=41.78ms, latency=41.75ms, p95=43.87ms, RPS=1096.7, throughput=32504.5KB/s, err=0%</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>45.59 ms</td>
+            </tr>
+<tr data-module="Baseline 100-VU Concurrency" data-status="Passed">
+              <td><strong>TC-LOAD-012</strong></td>
+              <td>Baseline 100-VU Concurrency</td>
+              <td>Baseline 100-VU Concurrency: /landing_page/script.js under 100 VUs (50 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 100 VUs</td>
+              <td>avgResp=37.91ms, latency=37.9ms, p95=38.31ms, RPS=1256.1, throughput=8207.6KB/s, err=0%</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>39.81 ms</td>
+            </tr>
+<tr data-module="Baseline 100-VU Concurrency" data-status="Passed">
+              <td><strong>TC-LOAD-013</strong></td>
+              <td>Baseline 100-VU Concurrency</td>
+              <td>Baseline 100-VU Concurrency: /landing_page/index.html under 25 VUs (75 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 25 VUs</td>
+              <td>avgResp=25.29ms, latency=25.26ms, p95=29.48ms, RPS=968.4, throughput=36205.9KB/s, err=0%</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>77.45 ms</td>
+            </tr>
+<tr data-module="Baseline 100-VU Concurrency" data-status="Passed">
+              <td><strong>TC-LOAD-014</strong></td>
+              <td>Baseline 100-VU Concurrency</td>
+              <td>Baseline 100-VU Concurrency: /landing_page/styles.css under 50 VUs (75 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 50 VUs</td>
+              <td>avgResp=37.76ms, latency=37.74ms, p95=43.03ms, RPS=1035.2, throughput=30681KB/s, err=0%</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>72.45 ms</td>
+            </tr>
+<tr data-module="Baseline 100-VU Concurrency" data-status="Passed">
+              <td><strong>TC-LOAD-015</strong></td>
+              <td>Baseline 100-VU Concurrency</td>
+              <td>Baseline 100-VU Concurrency: /landing_page/script.js under 100 VUs (75 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 100 VUs</td>
+              <td>avgResp=59.55ms, latency=59.53ms, p95=60ms, RPS=1204.8, throughput=7872.7KB/s, err=0%</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>62.25 ms</td>
+            </tr>
+<tr data-module="Latency &amp; TTFB Thresholds" data-status="Passed">
+              <td><strong>TC-LOAD-016</strong></td>
+              <td>Latency &amp; TTFB Thresholds</td>
+              <td>Latency &amp; TTFB Thresholds: /landing_page/index.html under 1 VUs (10 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 1 VUs</td>
+              <td>avgResp=1.28ms, latency=1.22ms, p95=1.67ms, RPS=761, throughput=28450.9KB/s, err=0%</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>13.14 ms</td>
+            </tr>
+<tr data-module="Latency &amp; TTFB Thresholds" data-status="Passed">
+              <td><strong>TC-LOAD-017</strong></td>
+              <td>Latency &amp; TTFB Thresholds</td>
+              <td>Latency &amp; TTFB Thresholds: /landing_page/styles.css under 10 VUs (10 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 10 VUs</td>
+              <td>avgResp=11.44ms, latency=11.41ms, p95=11.76ms, RPS=827.6, throughput=24527.2KB/s, err=0%</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>12.08 ms</td>
+            </tr>
+<tr data-module="Latency &amp; TTFB Thresholds" data-status="Passed">
+              <td><strong>TC-LOAD-018</strong></td>
+              <td>Latency &amp; TTFB Thresholds</td>
+              <td>Latency &amp; TTFB Thresholds: /landing_page/script.js under 25 VUs (10 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 25 VUs</td>
+              <td>avgResp=10.36ms, latency=10.35ms, p95=10.4ms, RPS=928.3, throughput=6065.7KB/s, err=0%</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>10.77 ms</td>
+            </tr>
+<tr data-module="Latency &amp; TTFB Thresholds" data-status="Passed">
+              <td><strong>TC-LOAD-019</strong></td>
+              <td>Latency &amp; TTFB Thresholds</td>
+              <td>Latency &amp; TTFB Thresholds: /landing_page/index.html under 1 VUs (20 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 1 VUs</td>
+              <td>avgResp=1.19ms, latency=1.15ms, p95=2.08ms, RPS=821.9, throughput=30727KB/s, err=0%</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>24.33 ms</td>
+            </tr>
+<tr data-module="Latency &amp; TTFB Thresholds" data-status="Passed">
+              <td><strong>TC-LOAD-020</strong></td>
+              <td>Latency &amp; TTFB Thresholds</td>
+              <td>Latency &amp; TTFB Thresholds: /landing_page/styles.css under 10 VUs (20 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 10 VUs</td>
+              <td>avgResp=8.52ms, latency=8.49ms, p95=9.83ms, RPS=1052.4, throughput=31189.5KB/s, err=0%</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>19 ms</td>
+            </tr>
+<tr data-module="Latency &amp; TTFB Thresholds" data-status="Passed">
+              <td><strong>TC-LOAD-021</strong></td>
+              <td>Latency &amp; TTFB Thresholds</td>
+              <td>Latency &amp; TTFB Thresholds: /landing_page/script.js under 25 VUs (20 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 25 VUs</td>
+              <td>avgResp=15.35ms, latency=15.34ms, p95=15.43ms, RPS=1250.5, throughput=8171KB/s, err=0%</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>15.99 ms</td>
+            </tr>
+<tr data-module="Latency &amp; TTFB Thresholds" data-status="Passed">
+              <td><strong>TC-LOAD-022</strong></td>
+              <td>Latency &amp; TTFB Thresholds</td>
+              <td>Latency &amp; TTFB Thresholds: /landing_page/index.html under 1 VUs (30 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 1 VUs</td>
+              <td>avgResp=1.11ms, latency=1.07ms, p95=1.67ms, RPS=877.6, throughput=32812.3KB/s, err=0%</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>34.18 ms</td>
+            </tr>
+<tr data-module="Latency &amp; TTFB Thresholds" data-status="Passed">
+              <td><strong>TC-LOAD-023</strong></td>
+              <td>Latency &amp; TTFB Thresholds</td>
+              <td>Latency &amp; TTFB Thresholds: /landing_page/styles.css under 10 VUs (30 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 10 VUs</td>
+              <td>avgResp=9.17ms, latency=9.15ms, p95=9.79ms, RPS=1069.9, throughput=31708.1KB/s, err=0%</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>28.04 ms</td>
+            </tr>
+<tr data-module="Latency &amp; TTFB Thresholds" data-status="Passed">
+              <td><strong>TC-LOAD-024</strong></td>
+              <td>Latency &amp; TTFB Thresholds</td>
+              <td>Latency &amp; TTFB Thresholds: /landing_page/script.js under 25 VUs (30 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 25 VUs</td>
+              <td>avgResp=15.23ms, latency=15.22ms, p95=17.41ms, RPS=1340.1, throughput=8756.4KB/s, err=0%</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>22.39 ms</td>
+            </tr>
+<tr data-module="Latency &amp; TTFB Thresholds" data-status="Passed">
+              <td><strong>TC-LOAD-025</strong></td>
+              <td>Latency &amp; TTFB Thresholds</td>
+              <td>Latency &amp; TTFB Thresholds: /landing_page/index.html under 1 VUs (10 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 1 VUs</td>
+              <td>avgResp=1.46ms, latency=1.42ms, p95=2.15ms, RPS=667.2, throughput=24943.9KB/s, err=0%</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>14.99 ms</td>
+            </tr>
+<tr data-module="Latency &amp; TTFB Thresholds" data-status="Passed">
+              <td><strong>TC-LOAD-026</strong></td>
+              <td>Latency &amp; TTFB Thresholds</td>
+              <td>Latency &amp; TTFB Thresholds: /landing_page/styles.css under 10 VUs (10 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 10 VUs</td>
+              <td>avgResp=9ms, latency=8.96ms, p95=9.26ms, RPS=1041, throughput=30854KB/s, err=0%</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>9.61 ms</td>
+            </tr>
+<tr data-module="Latency &amp; TTFB Thresholds" data-status="Passed">
+              <td><strong>TC-LOAD-027</strong></td>
+              <td>Latency &amp; TTFB Thresholds</td>
+              <td>Latency &amp; TTFB Thresholds: /landing_page/script.js under 25 VUs (10 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 25 VUs</td>
+              <td>avgResp=8.1ms, latency=8.09ms, p95=8.12ms, RPS=1178.7, throughput=7701.9KB/s, err=0%</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>8.48 ms</td>
+            </tr>
+<tr data-module="Latency &amp; TTFB Thresholds" data-status="Passed">
+              <td><strong>TC-LOAD-028</strong></td>
+              <td>Latency &amp; TTFB Thresholds</td>
+              <td>Latency &amp; TTFB Thresholds: /landing_page/index.html under 1 VUs (20 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 1 VUs</td>
+              <td>avgResp=0.99ms, latency=0.96ms, p95=1.3ms, RPS=988.4, throughput=36954.4KB/s, err=0%</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>20.23 ms</td>
+            </tr>
+<tr data-module="Latency &amp; TTFB Thresholds" data-status="Passed">
+              <td><strong>TC-LOAD-029</strong></td>
+              <td>Latency &amp; TTFB Thresholds</td>
+              <td>Latency &amp; TTFB Thresholds: /landing_page/styles.css under 10 VUs (20 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 10 VUs</td>
+              <td>avgResp=8.23ms, latency=8.2ms, p95=8.9ms, RPS=1155.4, throughput=34244.8KB/s, err=0%</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>17.31 ms</td>
+            </tr>
+<tr data-module="Latency &amp; TTFB Thresholds" data-status="Passed">
+              <td><strong>TC-LOAD-030</strong></td>
+              <td>Latency &amp; TTFB Thresholds</td>
+              <td>Latency &amp; TTFB Thresholds: /landing_page/script.js under 25 VUs (20 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 25 VUs</td>
+              <td>avgResp=14.82ms, latency=14.81ms, p95=14.87ms, RPS=1289.2, throughput=8423.8KB/s, err=0%</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>15.51 ms</td>
+            </tr>
+<tr data-module="RPS &amp; HTTP Keep-Alive Throughput" data-status="Passed">
+              <td><strong>TC-LOAD-031</strong></td>
+              <td>RPS &amp; HTTP Keep-Alive Throughput</td>
+              <td>RPS &amp; HTTP Keep-Alive Throughput: /landing_page/index.html under 15 VUs (30 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 15 VUs</td>
+              <td>avgResp=13.35ms, latency=13.33ms, p95=14.64ms, RPS=1078.4, throughput=40318.4KB/s, err=0%</td>
+              <td><span class="badge p1">P1</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>27.82 ms</td>
+            </tr>
+<tr data-module="RPS &amp; HTTP Keep-Alive Throughput" data-status="Passed">
+              <td><strong>TC-LOAD-032</strong></td>
+              <td>RPS &amp; HTTP Keep-Alive Throughput</td>
+              <td>RPS &amp; HTTP Keep-Alive Throughput: /landing_page/styles.css under 30 VUs (30 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 30 VUs</td>
+              <td>avgResp=28.17ms, latency=28.14ms, p95=28.95ms, RPS=1003.1, throughput=29730.4KB/s, err=0%</td>
+              <td><span class="badge p1">P1</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>29.91 ms</td>
+            </tr>
+<tr data-module="RPS &amp; HTTP Keep-Alive Throughput" data-status="Passed">
+              <td><strong>TC-LOAD-033</strong></td>
+              <td>RPS &amp; HTTP Keep-Alive Throughput</td>
+              <td>RPS &amp; HTTP Keep-Alive Throughput: /landing_page/script.js under 60 VUs (30 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 60 VUs</td>
+              <td>avgResp=23.2ms, latency=23.18ms, p95=23.37ms, RPS=1232.8, throughput=8055.6KB/s, err=0%</td>
+              <td><span class="badge p1">P1</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>24.33 ms</td>
+            </tr>
+<tr data-module="RPS &amp; HTTP Keep-Alive Throughput" data-status="Passed">
+              <td><strong>TC-LOAD-034</strong></td>
+              <td>RPS &amp; HTTP Keep-Alive Throughput</td>
+              <td>RPS &amp; HTTP Keep-Alive Throughput: /landing_page/index.html under 15 VUs (60 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 15 VUs</td>
+              <td>avgResp=15.04ms, latency=15.02ms, p95=16.58ms, RPS=981.1, throughput=36679KB/s, err=0%</td>
+              <td><span class="badge p1">P1</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>61.16 ms</td>
+            </tr>
+<tr data-module="RPS &amp; HTTP Keep-Alive Throughput" data-status="Passed">
+              <td><strong>TC-LOAD-035</strong></td>
+              <td>RPS &amp; HTTP Keep-Alive Throughput</td>
+              <td>RPS &amp; HTTP Keep-Alive Throughput: /landing_page/styles.css under 30 VUs (60 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 30 VUs</td>
+              <td>avgResp=26.51ms, latency=26.49ms, p95=28.29ms, RPS=1094.4, throughput=32434.7KB/s, err=0%</td>
+              <td><span class="badge p1">P1</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>54.83 ms</td>
+            </tr>
+<tr data-module="RPS &amp; HTTP Keep-Alive Throughput" data-status="Passed">
+              <td><strong>TC-LOAD-036</strong></td>
+              <td>RPS &amp; HTTP Keep-Alive Throughput</td>
+              <td>RPS &amp; HTTP Keep-Alive Throughput: /landing_page/script.js under 60 VUs (60 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 60 VUs</td>
+              <td>avgResp=47.41ms, latency=47.4ms, p95=47.57ms, RPS=1201.1, throughput=7848KB/s, err=0%</td>
+              <td><span class="badge p1">P1</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>49.96 ms</td>
+            </tr>
+<tr data-module="RPS &amp; HTTP Keep-Alive Throughput" data-status="Passed">
+              <td><strong>TC-LOAD-037</strong></td>
+              <td>RPS &amp; HTTP Keep-Alive Throughput</td>
+              <td>RPS &amp; HTTP Keep-Alive Throughput: /landing_page/index.html under 15 VUs (90 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 15 VUs</td>
+              <td>avgResp=14.89ms, latency=14.87ms, p95=17.63ms, RPS=994.8, throughput=37192.1KB/s, err=0%</td>
+              <td><span class="badge p1">P1</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>90.47 ms</td>
+            </tr>
+<tr data-module="RPS &amp; HTTP Keep-Alive Throughput" data-status="Passed">
+              <td><strong>TC-LOAD-038</strong></td>
+              <td>RPS &amp; HTTP Keep-Alive Throughput</td>
+              <td>RPS &amp; HTTP Keep-Alive Throughput: /landing_page/styles.css under 30 VUs (90 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 30 VUs</td>
+              <td>avgResp=28.06ms, latency=28.03ms, p95=32.82ms, RPS=1046.8, throughput=31023.3KB/s, err=0%</td>
+              <td><span class="badge p1">P1</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>85.98 ms</td>
+            </tr>
+<tr data-module="RPS &amp; HTTP Keep-Alive Throughput" data-status="Passed">
+              <td><strong>TC-LOAD-039</strong></td>
+              <td>RPS &amp; HTTP Keep-Alive Throughput</td>
+              <td>RPS &amp; HTTP Keep-Alive Throughput: /landing_page/script.js under 60 VUs (90 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 60 VUs</td>
+              <td>avgResp=52.49ms, latency=52.47ms, p95=63.14ms, RPS=922.8, throughput=6029.6KB/s, err=0%</td>
+              <td><span class="badge p1">P1</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>97.53 ms</td>
+            </tr>
+<tr data-module="RPS &amp; HTTP Keep-Alive Throughput" data-status="Passed">
+              <td><strong>TC-LOAD-040</strong></td>
+              <td>RPS &amp; HTTP Keep-Alive Throughput</td>
+              <td>RPS &amp; HTTP Keep-Alive Throughput: /landing_page/index.html under 15 VUs (30 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 15 VUs</td>
+              <td>avgResp=17.07ms, latency=17.03ms, p95=19.31ms, RPS=847.3, throughput=31677.3KB/s, err=0%</td>
+              <td><span class="badge p1">P1</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>35.41 ms</td>
+            </tr>
+<tr data-module="RPS &amp; HTTP Keep-Alive Throughput" data-status="Passed">
+              <td><strong>TC-LOAD-041</strong></td>
+              <td>RPS &amp; HTTP Keep-Alive Throughput</td>
+              <td>RPS &amp; HTTP Keep-Alive Throughput: /landing_page/styles.css under 30 VUs (30 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 30 VUs</td>
+              <td>avgResp=27.19ms, latency=27.17ms, p95=27.99ms, RPS=1029.8, throughput=30521.7KB/s, err=0%</td>
+              <td><span class="badge p1">P1</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>29.13 ms</td>
+            </tr>
+<tr data-module="RPS &amp; HTTP Keep-Alive Throughput" data-status="Passed">
+              <td><strong>TC-LOAD-042</strong></td>
+              <td>RPS &amp; HTTP Keep-Alive Throughput</td>
+              <td>RPS &amp; HTTP Keep-Alive Throughput: /landing_page/script.js under 60 VUs (30 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 60 VUs</td>
+              <td>avgResp=27.65ms, latency=27.64ms, p95=27.84ms, RPS=1025.4, throughput=6699.8KB/s, err=0%</td>
+              <td><span class="badge p1">P1</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>29.26 ms</td>
+            </tr>
+<tr data-module="RPS &amp; HTTP Keep-Alive Throughput" data-status="Passed">
+              <td><strong>TC-LOAD-043</strong></td>
+              <td>RPS &amp; HTTP Keep-Alive Throughput</td>
+              <td>RPS &amp; HTTP Keep-Alive Throughput: /landing_page/index.html under 15 VUs (60 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 15 VUs</td>
+              <td>avgResp=24.7ms, latency=24.66ms, p95=36.75ms, RPS=597.8, throughput=22351.5KB/s, err=0%</td>
+              <td><span class="badge p1">P1</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>100.36 ms</td>
+            </tr>
+<tr data-module="RPS &amp; HTTP Keep-Alive Throughput" data-status="Passed">
+              <td><strong>TC-LOAD-044</strong></td>
+              <td>RPS &amp; HTTP Keep-Alive Throughput</td>
+              <td>RPS &amp; HTTP Keep-Alive Throughput: /landing_page/styles.css under 30 VUs (60 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 30 VUs</td>
+              <td>avgResp=22.96ms, latency=22.95ms, p95=26.26ms, RPS=1257.9, throughput=37282.3KB/s, err=0%</td>
+              <td><span class="badge p1">P1</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>47.7 ms</td>
+            </tr>
+<tr data-module="RPS &amp; HTTP Keep-Alive Throughput" data-status="Passed">
+              <td><strong>TC-LOAD-045</strong></td>
+              <td>RPS &amp; HTTP Keep-Alive Throughput</td>
+              <td>RPS &amp; HTTP Keep-Alive Throughput: /landing_page/script.js under 60 VUs (60 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 60 VUs</td>
+              <td>avgResp=50.69ms, latency=50.67ms, p95=51.6ms, RPS=1128.4, throughput=7373.1KB/s, err=0%</td>
+              <td><span class="badge p1">P1</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>53.17 ms</td>
+            </tr>
+<tr data-module="95th Percentile (p95) Stability" data-status="Passed">
+              <td><strong>TC-LOAD-046</strong></td>
+              <td>95th Percentile (p95) Stability</td>
+              <td>95th Percentile (p95) Stability: /landing_page/index.html under 20 VUs (40 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 20 VUs</td>
+              <td>avgResp=20.74ms, latency=20.71ms, p95=22.77ms, RPS=930, throughput=34768.8KB/s, err=0%</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>43.01 ms</td>
+            </tr>
+<tr data-module="95th Percentile (p95) Stability" data-status="Passed">
+              <td><strong>TC-LOAD-047</strong></td>
+              <td>95th Percentile (p95) Stability</td>
+              <td>95th Percentile (p95) Stability: /landing_page/styles.css under 40 VUs (40 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 40 VUs</td>
+              <td>avgResp=37.57ms, latency=37.55ms, p95=38.73ms, RPS=995.6, throughput=29506.4KB/s, err=0%</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>40.18 ms</td>
+            </tr>
+<tr data-module="95th Percentile (p95) Stability" data-status="Passed">
+              <td><strong>TC-LOAD-048</strong></td>
+              <td>95th Percentile (p95) Stability</td>
+              <td>95th Percentile (p95) Stability: /landing_page/script.js under 80 VUs (40 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 80 VUs</td>
+              <td>avgResp=36.31ms, latency=36.29ms, p95=36.6ms, RPS=1051.6, throughput=6871.4KB/s, err=0%</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>38.04 ms</td>
+            </tr>
+<tr data-module="95th Percentile (p95) Stability" data-status="Passed">
+              <td><strong>TC-LOAD-049</strong></td>
+              <td>95th Percentile (p95) Stability</td>
+              <td>95th Percentile (p95) Stability: /landing_page/index.html under 20 VUs (60 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 20 VUs</td>
+              <td>avgResp=20.33ms, latency=20.31ms, p95=21.52ms, RPS=959.2, throughput=35863.1KB/s, err=0%</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>62.55 ms</td>
+            </tr>
+<tr data-module="95th Percentile (p95) Stability" data-status="Passed">
+              <td><strong>TC-LOAD-050</strong></td>
+              <td>95th Percentile (p95) Stability</td>
+              <td>95th Percentile (p95) Stability: /landing_page/styles.css under 40 VUs (60 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 40 VUs</td>
+              <td>avgResp=33.42ms, latency=33.4ms, p95=41.06ms, RPS=984.1, throughput=29167.2KB/s, err=0%</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>60.97 ms</td>
+            </tr>
+<tr data-module="95th Percentile (p95) Stability" data-status="Passed">
+              <td><strong>TC-LOAD-051</strong></td>
+              <td>95th Percentile (p95) Stability</td>
+              <td>95th Percentile (p95) Stability: /landing_page/script.js under 80 VUs (60 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 80 VUs</td>
+              <td>avgResp=57.67ms, latency=57.65ms, p95=58.07ms, RPS=998.1, throughput=6521.8KB/s, err=0%</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>60.11 ms</td>
+            </tr>
+<tr data-module="95th Percentile (p95) Stability" data-status="Passed">
+              <td><strong>TC-LOAD-052</strong></td>
+              <td>95th Percentile (p95) Stability</td>
+              <td>95th Percentile (p95) Stability: /landing_page/index.html under 20 VUs (80 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 20 VUs</td>
+              <td>avgResp=27.22ms, latency=27.18ms, p95=31.74ms, RPS=723.3, throughput=27041.1KB/s, err=0%</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>110.61 ms</td>
+            </tr>
+<tr data-module="95th Percentile (p95) Stability" data-status="Passed">
+              <td><strong>TC-LOAD-053</strong></td>
+              <td>95th Percentile (p95) Stability</td>
+              <td>95th Percentile (p95) Stability: /landing_page/styles.css under 40 VUs (80 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 40 VUs</td>
+              <td>avgResp=38.97ms, latency=38.95ms, p95=43.83ms, RPS=995.4, throughput=29500.3KB/s, err=0%</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>80.37 ms</td>
+            </tr>
+<tr data-module="95th Percentile (p95) Stability" data-status="Passed">
+              <td><strong>TC-LOAD-054</strong></td>
+              <td>95th Percentile (p95) Stability</td>
+              <td>95th Percentile (p95) Stability: /landing_page/script.js under 80 VUs (80 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 80 VUs</td>
+              <td>avgResp=77.12ms, latency=77.11ms, p95=77.98ms, RPS=998.9, throughput=6527.1KB/s, err=0%</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>80.09 ms</td>
+            </tr>
+<tr data-module="95th Percentile (p95) Stability" data-status="Passed">
+              <td><strong>TC-LOAD-055</strong></td>
+              <td>95th Percentile (p95) Stability</td>
+              <td>95th Percentile (p95) Stability: /landing_page/index.html under 20 VUs (40 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 20 VUs</td>
+              <td>avgResp=28.5ms, latency=28.47ms, p95=31.21ms, RPS=678, throughput=25349.4KB/s, err=0%</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>58.99 ms</td>
+            </tr>
+<tr data-module="95th Percentile (p95) Stability" data-status="Passed">
+              <td><strong>TC-LOAD-056</strong></td>
+              <td>95th Percentile (p95) Stability</td>
+              <td>95th Percentile (p95) Stability: /landing_page/styles.css under 40 VUs (40 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 40 VUs</td>
+              <td>avgResp=45.36ms, latency=45.31ms, p95=47.49ms, RPS=815.5, throughput=24169.2KB/s, err=0%</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>49.05 ms</td>
+            </tr>
+<tr data-module="95th Percentile (p95) Stability" data-status="Passed">
+              <td><strong>TC-LOAD-057</strong></td>
+              <td>95th Percentile (p95) Stability</td>
+              <td>95th Percentile (p95) Stability: /landing_page/script.js under 80 VUs (40 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 80 VUs</td>
+              <td>avgResp=37.23ms, latency=37.22ms, p95=37.33ms, RPS=1032.9, throughput=6749.4KB/s, err=0%</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>38.72 ms</td>
+            </tr>
+<tr data-module="95th Percentile (p95) Stability" data-status="Passed">
+              <td><strong>TC-LOAD-058</strong></td>
+              <td>95th Percentile (p95) Stability</td>
+              <td>95th Percentile (p95) Stability: /landing_page/index.html under 20 VUs (60 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 20 VUs</td>
+              <td>avgResp=17.75ms, latency=17.73ms, p95=19.19ms, RPS=1102.9, throughput=41233.1KB/s, err=0%</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>54.4 ms</td>
+            </tr>
+<tr data-module="95th Percentile (p95) Stability" data-status="Passed">
+              <td><strong>TC-LOAD-059</strong></td>
+              <td>95th Percentile (p95) Stability</td>
+              <td>95th Percentile (p95) Stability: /landing_page/styles.css under 40 VUs (60 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 40 VUs</td>
+              <td>avgResp=28.96ms, latency=28.95ms, p95=36.14ms, RPS=1147.3, throughput=34004.6KB/s, err=0%</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>52.29 ms</td>
+            </tr>
+<tr data-module="95th Percentile (p95) Stability" data-status="Passed">
+              <td><strong>TC-LOAD-060</strong></td>
+              <td>95th Percentile (p95) Stability</td>
+              <td>95th Percentile (p95) Stability: /landing_page/script.js under 80 VUs (60 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 80 VUs</td>
+              <td>avgResp=45.79ms, latency=45.77ms, p95=46.46ms, RPS=1241.4, throughput=8111.7KB/s, err=0%</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>48.33 ms</td>
+            </tr>
+<tr data-module="Error Rate &amp; Static Bundle Stress" data-status="Passed">
+              <td><strong>TC-LOAD-061</strong></td>
+              <td>Error Rate &amp; Static Bundle Stress</td>
+              <td>Error Rate &amp; Static Bundle Stress: /landing_page/index.html under 50 VUs (60 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 50 VUs</td>
+              <td>avgResp=49.76ms, latency=49.73ms, p95=58.39ms, RPS=852, throughput=31852.6KB/s, err=0%</td>
+              <td><span class="badge p1">P1</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>70.42 ms</td>
+            </tr>
+<tr data-module="Error Rate &amp; Static Bundle Stress" data-status="Passed">
+              <td><strong>TC-LOAD-062</strong></td>
+              <td>Error Rate &amp; Static Bundle Stress</td>
+              <td>Error Rate &amp; Static Bundle Stress: /landing_page/styles.css under 75 VUs (60 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 75 VUs</td>
+              <td>avgResp=57.53ms, latency=57.51ms, p95=59.28ms, RPS=976.3, throughput=28935.3KB/s, err=0%</td>
+              <td><span class="badge p1">P1</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>61.46 ms</td>
+            </tr>
+<tr data-module="Error Rate &amp; Static Bundle Stress" data-status="Passed">
+              <td><strong>TC-LOAD-063</strong></td>
+              <td>Error Rate &amp; Static Bundle Stress</td>
+              <td>Error Rate &amp; Static Bundle Stress: /landing_page/script.js under 100 VUs (60 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 100 VUs</td>
+              <td>avgResp=55.49ms, latency=55.48ms, p95=56.14ms, RPS=1037.8, throughput=6781.1KB/s, err=0%</td>
+              <td><span class="badge p1">P1</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>57.82 ms</td>
+            </tr>
+<tr data-module="Error Rate &amp; Static Bundle Stress" data-status="Passed">
+              <td><strong>TC-LOAD-064</strong></td>
+              <td>Error Rate &amp; Static Bundle Stress</td>
+              <td>Error Rate &amp; Static Bundle Stress: /landing_page/index.html under 50 VUs (80 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 50 VUs</td>
+              <td>avgResp=36.5ms, latency=36.48ms, p95=45.18ms, RPS=1154.1, throughput=43148.8KB/s, err=0%</td>
+              <td><span class="badge p1">P1</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>69.32 ms</td>
+            </tr>
+<tr data-module="Error Rate &amp; Static Bundle Stress" data-status="Passed">
+              <td><strong>TC-LOAD-065</strong></td>
+              <td>Error Rate &amp; Static Bundle Stress</td>
+              <td>Error Rate &amp; Static Bundle Stress: /landing_page/styles.css under 75 VUs (80 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 75 VUs</td>
+              <td>avgResp=54.01ms, latency=54ms, p95=58.66ms, RPS=1227, throughput=36366.7KB/s, err=0%</td>
+              <td><span class="badge p1">P1</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>65.2 ms</td>
+            </tr>
+<tr data-module="Error Rate &amp; Static Bundle Stress" data-status="Passed">
+              <td><strong>TC-LOAD-066</strong></td>
+              <td>Error Rate &amp; Static Bundle Stress</td>
+              <td>Error Rate &amp; Static Bundle Stress: /landing_page/script.js under 100 VUs (80 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 100 VUs</td>
+              <td>avgResp=64.22ms, latency=64.2ms, p95=66.26ms, RPS=1167.9, throughput=7631.2KB/s, err=0%</td>
+              <td><span class="badge p1">P1</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>68.5 ms</td>
+            </tr>
+<tr data-module="Error Rate &amp; Static Bundle Stress" data-status="Passed">
+              <td><strong>TC-LOAD-067</strong></td>
+              <td>Error Rate &amp; Static Bundle Stress</td>
+              <td>Error Rate &amp; Static Bundle Stress: /landing_page/index.html under 50 VUs (100 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 50 VUs</td>
+              <td>avgResp=45.74ms, latency=45.72ms, p95=48.82ms, RPS=1056.6, throughput=39501.7KB/s, err=0%</td>
+              <td><span class="badge p1">P1</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>94.65 ms</td>
+            </tr>
+<tr data-module="Error Rate &amp; Static Bundle Stress" data-status="Passed">
+              <td><strong>TC-LOAD-068</strong></td>
+              <td>Error Rate &amp; Static Bundle Stress</td>
+              <td>Error Rate &amp; Static Bundle Stress: /landing_page/styles.css under 75 VUs (100 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 75 VUs</td>
+              <td>avgResp=64.53ms, latency=64.51ms, p95=79.97ms, RPS=987.3, throughput=29259.8KB/s, err=0%</td>
+              <td><span class="badge p1">P1</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>101.29 ms</td>
+            </tr>
+<tr data-module="Error Rate &amp; Static Bundle Stress" data-status="Passed">
+              <td><strong>TC-LOAD-069</strong></td>
+              <td>Error Rate &amp; Static Bundle Stress</td>
+              <td>Error Rate &amp; Static Bundle Stress: /landing_page/script.js under 100 VUs (100 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 100 VUs</td>
+              <td>avgResp=75.02ms, latency=75ms, p95=75.4ms, RPS=1278.5, throughput=8353.9KB/s, err=0%</td>
+              <td><span class="badge p1">P1</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>78.22 ms</td>
+            </tr>
+<tr data-module="Error Rate &amp; Static Bundle Stress" data-status="Passed">
+              <td><strong>TC-LOAD-070</strong></td>
+              <td>Error Rate &amp; Static Bundle Stress</td>
+              <td>Error Rate &amp; Static Bundle Stress: /landing_page/index.html under 50 VUs (60 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 50 VUs</td>
+              <td>avgResp=37.23ms, latency=37.22ms, p95=44.18ms, RPS=1117.5, throughput=41779.5KB/s, err=0%</td>
+              <td><span class="badge p1">P1</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>53.69 ms</td>
+            </tr>
+<tr data-module="Error Rate &amp; Static Bundle Stress" data-status="Passed">
+              <td><strong>TC-LOAD-071</strong></td>
+              <td>Error Rate &amp; Static Bundle Stress</td>
+              <td>Error Rate &amp; Static Bundle Stress: /landing_page/styles.css under 75 VUs (60 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 75 VUs</td>
+              <td>avgResp=49.85ms, latency=49.84ms, p95=51.56ms, RPS=1127, throughput=33400.6KB/s, err=0%</td>
+              <td><span class="badge p1">P1</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>53.24 ms</td>
+            </tr>
+<tr data-module="Error Rate &amp; Static Bundle Stress" data-status="Passed">
+              <td><strong>TC-LOAD-072</strong></td>
+              <td>Error Rate &amp; Static Bundle Stress</td>
+              <td>Error Rate &amp; Static Bundle Stress: /landing_page/script.js under 100 VUs (60 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 100 VUs</td>
+              <td>avgResp=40.97ms, latency=40.96ms, p95=41.25ms, RPS=1385.4, throughput=9052.7KB/s, err=0%</td>
+              <td><span class="badge p1">P1</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>43.31 ms</td>
+            </tr>
+<tr data-module="Error Rate &amp; Static Bundle Stress" data-status="Passed">
+              <td><strong>TC-LOAD-073</strong></td>
+              <td>Error Rate &amp; Static Bundle Stress</td>
+              <td>Error Rate &amp; Static Bundle Stress: /landing_page/index.html under 50 VUs (80 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 50 VUs</td>
+              <td>avgResp=37.7ms, latency=37.65ms, p95=43.77ms, RPS=1061.4, throughput=39683.9KB/s, err=0%</td>
+              <td><span class="badge p1">P1</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>75.37 ms</td>
+            </tr>
+<tr data-module="Error Rate &amp; Static Bundle Stress" data-status="Passed">
+              <td><strong>TC-LOAD-074</strong></td>
+              <td>Error Rate &amp; Static Bundle Stress</td>
+              <td>Error Rate &amp; Static Bundle Stress: /landing_page/styles.css under 75 VUs (80 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 75 VUs</td>
+              <td>avgResp=53.57ms, latency=53.55ms, p95=58.12ms, RPS=1211.8, throughput=35914.1KB/s, err=0%</td>
+              <td><span class="badge p1">P1</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>66.02 ms</td>
+            </tr>
+<tr data-module="Error Rate &amp; Static Bundle Stress" data-status="Passed">
+              <td><strong>TC-LOAD-075</strong></td>
+              <td>Error Rate &amp; Static Bundle Stress</td>
+              <td>Error Rate &amp; Static Bundle Stress: /landing_page/script.js under 100 VUs (80 requests)</td>
+              <td>0% errors and p95 &lt; 1500ms under 100 VUs</td>
+              <td>avgResp=61.81ms, latency=61.8ms, p95=62.12ms, RPS=1227.2, throughput=8018.8KB/s, err=0%</td>
+              <td><span class="badge p1">P1</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>65.19 ms</td>
+            </tr>
+      </tbody>
+    </table>
+  </div>
+  <script>
+    function filterRows() {
+      const q = document.getElementById('searchBox').value.toLowerCase();
+      const mod = document.getElementById('moduleFilter').value;
+      const st = document.getElementById('statusFilter').value;
+      document.querySelectorAll('#rowsBody tr').forEach((tr) => {
+        const txt = tr.innerText.toLowerCase();
+        const matchQ = !q || txt.includes(q);
+        const matchM = !mod || tr.dataset.module === mod;
+        const matchS = !st || tr.dataset.status === st;
+        tr.style.display = (matchQ && matchM && matchS) ? '' : 'none';
+      });
+    }
+  </script>
+</body>
+</html>

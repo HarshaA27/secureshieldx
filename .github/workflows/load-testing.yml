@@ -1,0 +1,87 @@
+name: Load & Performance Testing Pipeline (k6 & JMeter)
+
+on:
+  push:
+    branches: [ main, master, develop ]
+  pull_request:
+    branches: [ main, master, develop ]
+  workflow_dispatch:
+    inputs:
+      target_url:
+        description: 'Optional external HTTP target URL (defaults to local Flutter Web build)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  load-testing:
+    name: Baseline 100-VU Load Test (k6 + Node Suite)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Set up Flutter SDK & Build Web Release
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Install Dependencies & Build Web Target
+        run: |
+          if [ ! -f .env ]; then cp .env.example .env; fi
+          npm --prefix scripts install
+          flutter pub get
+          flutter build web --release
+
+      - name: Install k6 CLI
+        uses: grafana/setup-k6-action@v1
+
+      - name: Run k6 Baseline Test (100 Virtual Users, 1m Duration)
+        run: |
+          mkdir -p reports
+          node -e "const http=require('http'),fs=require('fs'),path=require('path'),c=new Map(),dir=path.resolve('build/web'); http.createServer((q,s)=>{let p=(q.url||'/').split('?')[0]; let f=path.join(dir,p==='/'?'index.html':p); if(!fs.existsSync(f)||fs.statSync(f).isDirectory())f=path.join(dir,'index.html'); if(!c.has(f))c.set(f,fs.readFileSync(f)); const b=c.get(f); s.writeHead(200,{'Content-Type':f.endsWith('.js')?'application/javascript':f.endsWith('.json')?'application/json':'text/html','Content-Length':b.length}); s.end(b);}).listen(8080,'127.0.0.1');" &
+          SERVER_PID=$!
+          sleep 2
+          TARGET="${{ github.event.inputs.target_url }}"
+          if [ -z "$TARGET" ]; then TARGET="http://127.0.0.1:8080"; fi
+          BASE_URL="$TARGET" k6 run load-tests/k6/baseline-test.js
+          kill $SERVER_PID || true
+
+      - name: Run 75-Case Load Suite & Export HTML, JSON, CSV & ExcelJS Reports
+        run: |
+          node load-tests/tests/load-75-suite.js
+          node load-tests/generate_load_report.js
+
+      - name: Publish GitHub Actions Summary
+        if: always()
+        run: |
+          {
+            echo "## Load & Performance Testing Summary (k6 100 VUs + 75 Concurrency Scenarios)"
+            echo ""
+            node -e "const r=require('./reports/load-testing-report.json'); const m=r.aggregateMetrics||{}; console.log('| Metric | Value |\n|---|---|\n| Total Cases | '+r.totalCases+' ('+r.passed+' Passed) |\n| Total Requests | '+(m.totalRequests||0)+' |\n| Avg Response Time | '+(m.avgResponseTimeMs||0)+' ms |\n| Avg Latency | '+(m.avgLatencyMs||0)+' ms |\n| Mean RPS | '+(m.avgRps||0)+' req/s |\n| Throughput | '+(m.avgThroughputKBps||0)+' KB/s |\n| Max p95 | '+(m.p95MaxMs||0)+' ms |\n| Error Rate | '+(m.errorRatePct||0)+'% |');"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Load Testing Reports (HTML, JSON, CSV, Excel)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: load-testing-reports-bundle
+          path: |
+            reports/load-testing-report.xlsx
+            reports/load-testing-report.html
+            reports/load-testing-report.json
+            reports/load-testing-report.csv
+            reports/k6-baseline-summary.json
+            reports/k6-baseline-summary.csv
+            load-tests/load-results.json
+            load-tests/load_test_cases_summary_300.xlsx
+          retention-days: 30

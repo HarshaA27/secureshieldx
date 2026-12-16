@@ -1,14 +1,17 @@
 {
   "name": "secureshieldx-selenium-tests",
-  "version": "1.0.0",
-  "description": "End-to-End Selenium Web Automation Test Suite for SecureShieldX Frontend Authentication & Login Module",
+  "version": "1.2.0",
+  "description": "End-to-End Cross-Browser Selenium Web Automation Suite (POM, Explicit Waits, Parallel Runner, HTML & ExcelJS Reports)",
   "main": "tests/login-tests.js",
   "scripts": {
     "test": "mocha tests/login-tests.js --timeout 60000",
-    "test:chrome": "BROWSER=chrome mocha tests/login-tests.js --timeout 60000",
-    "test:firefox": "BROWSER=firefox mocha tests/login-tests.js --timeout 60000",
-    "test:edge": "BROWSER=MicrosoftEdge mocha tests/login-tests.js --timeout 60000",
-    "test:headless": "HEADLESS=true mocha tests/login-tests.js --timeout 60000"
+    "test:suite75": "node tests/selenium-75-suite.js",
+    "test:chrome": "set BROWSER=chrome&& mocha tests/login-tests.js --timeout 60000",
+    "test:firefox": "set BROWSER=firefox&& mocha tests/login-tests.js --timeout 60000",
+    "test:edge": "set BROWSER=MicrosoftEdge&& mocha tests/login-tests.js --timeout 60000",
+    "test:headless": "set HEADLESS=true&& mocha tests/login-tests.js --timeout 60000",
+    "test:parallel": "node utils/parallelRunner.js",
+    "report": "node generate_test_report.js"
   },
   "keywords": [
     "selenium",
@@ -16,7 +19,8 @@
     "e2e-testing",
     "secureshieldx",
     "login-tests",
-    "flutter-web"
+    "flutter-web",
+    "cross-browser"
   ],
   "author": "SecureShieldX QA Team",
   "license": "MIT",
@@ -24,7 +28,6 @@
     "selenium-webdriver": "^4.28.0"
   },
   "devDependencies": {
-    "chai": "^4.5.0",
     "mocha": "^10.8.2"
   }
 }

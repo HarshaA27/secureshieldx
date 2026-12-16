@@ -1,0 +1,20 @@
+{
+  "name": "secureshieldx-security-tests",
+  "version": "1.1.0",
+  "description": "Automated SAST, Secret Hygiene, Dependency & Non-Destructive DAST Suite (75+ Cases) exporting HTML & ExcelJS Reports",
+  "main": "tests/security-75-suite.js",
+  "scripts": {
+    "test": "node tests/security-75-suite.js",
+    "test:320": "node tests/security-tests.js",
+    "report": "node ../scripts/security/generate_security_reports.js"
+  },
+  "keywords": [
+    "security-testing",
+    "sast",
+    "dast",
+    "owasp",
+    "secureshieldx"
+  ],
+  "author": "SecureShieldX AppSec Team",
+  "license": "MIT"
+}
