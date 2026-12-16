@@ -1,0 +1,122 @@
+name: Workflow 4 - Security Testing & DevSecOps Gate
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      target_api_url:
+        description: 'Optional live URL for non-destructive DAST scan'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+  security-events: write
+  pull-requests: write
+
+jobs:
+  security-tests:
+    name: Auto Stack Detection, SAST, Dependencies, Secrets & DAST
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Dependencies
+        run: |
+          npm install
+          npm --prefix scripts install
+
+      - name: Automatic Technology Detection & API Discovery
+        id: detect_stack
+        run: |
+          chmod +x scripts/security/detect_stack.sh
+          ./scripts/security/detect_stack.sh
+          node scripts/security/detect_stack.js
+
+      - name: Run GitHub Dependency Review (PRs)
+        if: github.event_name == 'pull_request'
+        uses: actions/dependency-review-action@v4
+        continue-on-error: true
+        with:
+          fail-on-severity: critical
+
+      - name: Run Semgrep SAST Scan
+        continue-on-error: true
+        run: |
+          mkdir -p "Vulnerability Test Results" reports/logs
+          docker run --rm -v "${{ github.workspace }}:/src" -w /src returntocorp/semgrep:latest \
+            semgrep scan ${{ steps.detect_stack.outputs.semgrep_args }} \
+            --json --output "Vulnerability Test Results/semgrep-results.json" || true
+
+      - name: Run Trivy Vulnerability, Misconfig & Secret Scan
+        continue-on-error: true
+        run: |
+          mkdir -p "Vulnerability Test Results"
+          docker run --rm -v "${{ github.workspace }}:/src" aquasec/trivy:latest fs /src \
+            --scanners vuln,misconfig,secret --format json \
+            --output "/src/Vulnerability Test Results/trivy-results.json" --exit-code 0 || true
+
+      - name: Run Gitleaks Secret Scan
+        continue-on-error: true
+        run: |
+          mkdir -p "Vulnerability Test Results"
+          docker run --rm -v "${{ github.workspace }}:/repo" zricethezav/gitleaks:latest \
+            detect --source="/repo" --report-format=json \
+            --report-path="/repo/Vulnerability Test Results/gitleaks-results.json" --exit-code 0 || true
+
+      - name: Run OWASP Dependency-Check
+        continue-on-error: true
+        run: |
+          mkdir -p "Vulnerability Test Results"
+          timeout 180 docker run --rm -v "${{ github.workspace }}:/src" owasp/dependency-check:latest \
+            --project "SecureShieldX" --scan /src --format JSON \
+            --out "/src/Vulnerability Test Results/owasp-dependency-check.json" || true
+
+      - name: Run Non-Destructive API Security Scan (DAST) & 75 Security Tests
+        env:
+          TARGET_API_URL: ${{ github.event.inputs.target_api_url || vars.TARGET_API_URL }}
+        run: |
+          node scripts/security/dast_non_destructive.js
+          npm run security:test
+
+      - name: Generate Security Markdown & ExcelJS Reports
+        run: node scripts/security/generate_security_reports.js
+
+      - name: Enforce Critical-Only Security Gate (Fail ONLY if Critical > 0)
+        run: npm run security:gate
+
+      - name: Publish GitHub Actions Step Summary
+        if: always()
+        run: |
+          node scripts/reporting/publish-gh-summary.js security
+          cat "Vulnerability Test Results/executive-summary.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Artifacts (security-reports)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-reports
+          path: |
+            Vulnerability Test Results/security-review.md
+            Vulnerability Test Results/executive-summary.md
+            Vulnerability Test Results/dependency-report.md
+            Vulnerability Test Results/findings.xlsx
+            Vulnerability Test Results/endpoint-inventory.xlsx
+            Vulnerability Test Results/*.json
+            reports/security-report.xlsx
+            reports/security-report.html
+            reports/findings.xlsx
+            reports/endpoint-inventory.xlsx
+            reports/dependency-report.xlsx
+            reports/logs/
+          retention-days: 30

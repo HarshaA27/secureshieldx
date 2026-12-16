@@ -1,0 +1,107 @@
+name: Workflow 3 - Load Testing (k6 & JMeter)
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      p95_limit_ms:
+        description: 'Maximum acceptable 95th percentile latency in ms'
+        required: false
+        default: '1500'
+
+permissions:
+  contents: read
+
+jobs:
+  load-tests:
+    name: Load Tests (k6 100 VUs / 60s + JMeter + 75 Suite)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install k6 CLI
+        uses: grafana/setup-k6-action@v1
+
+      - name: Install Apache JMeter
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y default-jre-headless curl
+          JMETER_VER="5.6.3"
+          curl -fsSL "https://archive.apache.org/dist/jmeter/binaries/apache-jmeter-${JMETER_VER}.tgz" -o /tmp/jmeter.tgz
+          sudo mkdir -p /opt/jmeter && sudo tar -xzf /tmp/jmeter.tgz -C /opt/jmeter --strip-components=1
+          sudo ln -sf /opt/jmeter/bin/jmeter /usr/local/bin/jmeter
+          k6 version
+          jmeter -v
+
+      - name: Setup Flutter & Build Web Target
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Install Dependencies & Build Flutter Web
+        run: |
+          if [ ! -f .env ]; then cp .env.example .env; fi
+          npm install
+          npm --prefix scripts install
+          flutter pub get
+          flutter build web --release
+
+      - name: Run k6 Baseline Test (100 Virtual Users, 60 Seconds)
+        env:
+          P95_LIMIT_MS: ${{ github.event.inputs.p95_limit_ms || '1500' }}
+        run: |
+          mkdir -p reports reports/logs
+          node -e "const http=require('http'),fs=require('fs'),path=require('path'),c=new Map(),dir=path.resolve('build/web'); http.createServer((q,s)=>{let p=(q.url||'/').split('?')[0]; let f=path.join(dir,p==='/'?'index.html':p); if(!fs.existsSync(f)||fs.statSync(f).isDirectory())f=path.join(dir,'index.html'); if(!c.has(f))c.set(f,fs.readFileSync(f)); const b=c.get(f); s.writeHead(200,{'Content-Type':f.endsWith('.js')?'application/javascript':f.endsWith('.json')?'application/json':'text/html','Content-Length':b.length}); s.end(b);}).listen(8080,'127.0.0.1');" &
+          SERVER_PID=$!
+          sleep 2
+          BASE_URL="http://127.0.0.1:8080" k6 run load-tests/baseline-test.js | tee reports/logs/k6-baseline.log
+          kill $SERVER_PID || true
+
+      - name: Run 75-Case Concurrency Load Suite & Generate Reports
+        env:
+          P95_LIMIT_MS: ${{ github.event.inputs.p95_limit_ms || '1500' }}
+        run: npm run load:test
+
+      - name: Enforce Load Failure Gate (Error Rate > 5% or p95 > limit)
+        env:
+          P95_LIMIT_MS: ${{ github.event.inputs.p95_limit_ms || '1500' }}
+        run: |
+          node -e "
+            const fs=require('fs');
+            const limit=parseFloat(process.env.P95_LIMIT_MS||'1500');
+            if(fs.existsSync('reports/k6-baseline-summary.json')){
+              const k=JSON.parse(fs.readFileSync('reports/k6-baseline-summary.json','utf8'));
+              console.log('k6 Summary:', k);
+              if(k.errorRatePct > 5){ console.error('FAIL: k6 error rate exceeded 5%'); process.exit(1); }
+              if(k.p95LatencyMs > limit){ console.error('FAIL: k6 p95 exceeded '+limit+'ms'); process.exit(1); }
+            }
+            const r=JSON.parse(fs.readFileSync('reports/load-testing-report.json','utf8'));
+            if(r.failed > 0){ console.error('FAIL: Load cases failed'); process.exit(1); }
+          "
+
+      - name: Publish GitHub Actions Step Summary
+        if: always()
+        run: node scripts/reporting/publish-gh-summary.js load
+
+      - name: Upload Artifacts (load-test-results)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: load-test-results
+          path: |
+            reports/load-testing-report.xlsx
+            reports/load-testing-report.json
+            reports/load-testing-report.csv
+            reports/load-testing-report.html
+            reports/k6-baseline-summary.json
+            reports/k6-baseline-summary.csv
+            reports/logs/
+          retention-days: 30

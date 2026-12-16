@@ -1,0 +1,213 @@
+name: Workflow 5 - Complete QA Automation Pipeline
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  stage1-security-scan:
+    name: Stage 1 - Security Scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install & Run Polyglot Security Scan + Critical Gate
+        run: |
+          npm install
+          npm --prefix scripts install
+          chmod +x scripts/security/detect_stack.sh
+          ./scripts/security/detect_stack.sh
+          node scripts/security/detect_stack.js
+          docker run --rm -v "${{ github.workspace }}:/src" aquasec/trivy:latest fs /src --scanners vuln,misconfig,secret --format json --output "/src/Vulnerability Test Results/trivy-results.json" --exit-code 0 || true
+          docker run --rm -v "${{ github.workspace }}:/repo" zricethezav/gitleaks:latest detect --source="/repo" --report-format=json --report-path="/repo/Vulnerability Test Results/gitleaks-results.json" --exit-code 0 || true
+          npm run security:test
+          node scripts/security/generate_security_reports.js
+          npm run security:gate
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stage1-security-output
+          path: |
+            Vulnerability Test Results/
+            security-tests/security-75-results.json
+            reports/security-report.*
+            reports/findings.xlsx
+            reports/endpoint-inventory.xlsx
+            reports/dependency-report.xlsx
+
+  stage2-appium-tests:
+    name: Stage 2 - Appium Tests
+    needs: stage1-security-scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install Appium Drivers & Run Mobile E2E Suite
+        run: |
+          npm install
+          npm --prefix scripts install
+          npm install -g appium@2.14.0
+          appium driver install uiautomator2 || true
+          appium driver install xcuitest || true
+          npm run appium:test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stage2-appium-output
+          path: |
+            reports/appium-report.*
+            reports/appium-results.json
+            appium-tests/appium-75-results.json
+            reports/logs/
+            appium-tests/screenshots/
+
+  stage3-selenium-tests:
+    name: Stage 3 - Selenium Tests
+    needs: stage2-appium-tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+      - name: Build Flutter Web & Run Selenium Cross-Browser Tests
+        env:
+          HEADLESS: 'true'
+          BROWSER: 'chrome'
+        run: |
+          if [ ! -f .env ]; then cp .env.example .env; fi
+          npm install
+          npm --prefix scripts install
+          npm --prefix selenium-tests install
+          flutter pub get
+          flutter build web --release
+          npm run selenium:test
+          cp selenium-tests/selenium-results.json reports/selenium-results.json || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stage3-selenium-output
+          path: |
+            reports/selenium-report.*
+            reports/selenium-results.json
+            selenium-tests/selenium-75-results.json
+            selenium-tests/selenium-results.json
+            reports/logs/
+            selenium-tests/screenshots/
+
+  stage4-load-tests:
+    name: Stage 4 - Load Tests
+    needs: stage3-selenium-tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - uses: grafana/setup-k6-action@v1
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+      - name: Build Web Target & Run k6 (100 VUs / 60s) + Load Suite
+        run: |
+          if [ ! -f .env ]; then cp .env.example .env; fi
+          npm install
+          npm --prefix scripts install
+          flutter pub get
+          flutter build web --release
+          mkdir -p reports reports/logs
+          node -e "const http=require('http'),fs=require('fs'),path=require('path'),c=new Map(),dir=path.resolve('build/web'); http.createServer((q,s)=>{let p=(q.url||'/').split('?')[0]; let f=path.join(dir,p==='/'?'index.html':p); if(!fs.existsSync(f)||fs.statSync(f).isDirectory())f=path.join(dir,'index.html'); if(!c.has(f))c.set(f,fs.readFileSync(f)); const b=c.get(f); s.writeHead(200,{'Content-Type':f.endsWith('.js')?'application/javascript':f.endsWith('.json')?'application/json':'text/html','Content-Length':b.length}); s.end(b);}).listen(8080,'127.0.0.1');" &
+          SERVER_PID=$!
+          sleep 2
+          BASE_URL="http://127.0.0.1:8080" k6 run load-tests/baseline-test.js
+          kill $SERVER_PID || true
+          npm run load:test
+          node -e "const r=JSON.parse(require('fs').readFileSync('reports/load-testing-report.json','utf8')); if(r.failed>0) process.exit(1);"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stage4-load-output
+          path: |
+            reports/load-testing-report.*
+            reports/k6-baseline-summary.*
+            reports/logs/
+
+  stage5-generate-final-report:
+    name: Stage 5 - Generate Final Consolidated Report
+    needs: [stage1-security-scan, stage2-appium-tests, stage3-selenium-tests, stage4-load-tests]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: stage1-security-output
+          path: .
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: stage2-appium-output
+          path: .
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: stage3-selenium-output
+          path: .
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: stage4-load-output
+          path: .
+
+      - name: Consolidate All Reports into reports/
+        run: |
+          npm install
+          npm --prefix scripts install
+          mkdir -p reports reports/logs
+          node scripts/generate-all-reports.js
+          cp "Vulnerability Test Results/"*.md reports/ 2>/dev/null || true
+          ls -lh reports/*.xlsx reports/*.html reports/*.json reports/*.csv reports/*.md 2>/dev/null || true
+
+      - name: Publish Master GitHub Actions Step Summary
+        if: always()
+        run: node scripts/reporting/publish-gh-summary.js complete
+
+      - name: Upload All Consolidated Final Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: complete-qa-final-reports
+          path: |
+            reports/
+            Vulnerability Test Results/
+          retention-days: 30
+
+      - name: Verify All Stages Succeeded
+        run: |
+          echo "Stage Results: Sec=${{ needs.stage1-security-scan.result }}, Appium=${{ needs.stage2-appium-tests.result }}, Selenium=${{ needs.stage3-selenium-tests.result }}, Load=${{ needs.stage4-load-tests.result }}"
+          for st in "${{ needs.stage1-security-scan.result }}" "${{ needs.stage2-appium-tests.result }}" "${{ needs.stage3-selenium-tests.result }}" "${{ needs.stage4-load-tests.result }}"; do
+            if [ "$st" != "success" ]; then
+              echo "A pipeline stage did not succeed ($st)"
+              exit 1
+            fi
+          done

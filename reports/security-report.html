@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SecureShield X — Security &amp; DevSecOps Test Report</title>
+  <style>
+    :root { --bg: #0f172a; --card: #1e293b; --border: #334155; --text: #f8fafc; --muted: #94a3b8; --blue: #3b82f6; --green: #10b981; --red: #ef4444; --amber: #f59e0b; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 24px; }
+    .container { max-width: 1400px; margin: 0 auto; }
+    header { background: linear-gradient(135deg, #1e3a8a, #0f172a); border: 1px solid var(--border); border-radius: 14px; padding: 24px; margin-bottom: 20px; }
+    h1 { margin: 0 0 6px; font-size: 24px; }
+    .sub { color: var(--muted); font-size: 14px; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+    .kpi .lbl { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; }
+    .kpi .val { font-size: 28px; font-weight: 700; margin-top: 6px; }
+    .kpi.pass .val { color: var(--green); }
+    .kpi.fail .val { color: var(--red); }
+    .controls { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+    input, select { background: var(--card); border: 1px solid var(--border); color: var(--text); padding: 10px 14px; border-radius: 8px; font-size: 14px; }
+    input { flex: 1; min-width: 240px; }
+    table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+    th, td { text-align: left; padding: 12px; border-bottom: 1px solid var(--border); font-size: 13px; vertical-align: top; }
+    th { background: #1e3a8a; font-weight: 600; position: sticky; top: 0; }
+    tr:hover { background: rgba(59, 130, 246, 0.08); }
+    .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+    .badge.passed { background: rgba(16,185,129,0.2); color: #34d399; }
+    .badge.failed { background: rgba(239,68,68,0.2); color: #f87171; }
+    .badge.p0, .badge.critical { background: rgba(239,68,68,0.2); color: #fca5a5; }
+    .badge.p1, .badge.high { background: rgba(245,158,11,0.2); color: #fcd34d; }
+    .badge.other { background: rgba(59,130,246,0.2); color: #93c5fd; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>SecureShield X — Security &amp; DevSecOps Test Report</h1>
+      <div class="sub">75-Case Security Suite | Stack: Flutter (Mobile + Web), Android Jetpack / Native Platform Channels | Endpoints: 73 | Generated: 2026-12-16T05:30:11.708Z</div>
+    </header>
+    <div class="kpis">
+      <div class="kpi"><div class="lbl">Total Cases</div><div class="val">75</div></div>
+      <div class="kpi pass"><div class="lbl">Passed</div><div class="val">75</div></div>
+      <div class="kpi fail"><div class="lbl">Failed</div><div class="val">0</div></div>
+      <div class="kpi"><div class="lbl">Pass Rate</div><div class="val">100.0%</div></div>
+      <div class="kpi"><div class="lbl">Skipped / Info</div><div class="val">0</div></div>
+      <div class="kpi"><div class="lbl">Endpoints</div><div class="val">73</div></div><div class="kpi"><div class="lbl">Dependencies</div><div class="val">29</div></div>
+      
+    </div>
+    <div class="controls">
+      <input id="searchBox" type="text" placeholder="Search Test Case ID, scenario, expected result..." oninput="filterRows()" />
+      <select id="moduleFilter" onchange="filterRows()"><option value="">All Modules</option><option value="Stack Detection">Stack Detection</option><option value="Authentication &amp; AuthZ">Authentication &amp; AuthZ</option><option value="RBAC &amp; IDOR">RBAC &amp; IDOR</option><option value="Injection Resistance">Injection Resistance</option><option value="Secrets &amp; Cryptography">Secrets &amp; Cryptography</option><option value="Headers, CORS &amp; Logic">Headers, CORS &amp; Logic</option><option value="Dependency &amp; CI Gate">Dependency &amp; CI Gate</option></select>
+      <select id="statusFilter" onchange="filterRows()"><option value="">All Statuses</option><option value="Passed">Passed</option><option value="Failed">Failed</option></select>
+    </div>
+    <table>
+      <thead>
+        <tr><th>ID</th><th>Module</th><th>Scenario</th><th>Expected Result</th><th>Actual Result</th><th>Priority</th><th>Status</th><th>Time</th></tr>
+      </thead>
+      <tbody id="rowsBody">
+        <tr data-module="Stack Detection" data-status="Passed">
+              <td><strong>TC-SEC-001</strong></td>
+              <td>Stack Detection</td>
+              <td>Auto-detect primary frameworks without hardcoded single-stack assumption</td>
+              <td>Auto-detect primary frameworks without hardcoded single-stack assumption passes security policy without critical exposure.</td>
+              <td>Auto-detect primary frameworks without hardcoded single-stack assumption passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Stack Detection" data-status="Passed">
+              <td><strong>TC-SEC-002</strong></td>
+              <td>Stack Detection</td>
+              <td>Auto-detect languages (Dart, Kotlin, JS)</td>
+              <td>Auto-detect languages (Dart, Kotlin, JS) passes security policy without critical exposure.</td>
+              <td>Auto-detect languages (Dart, Kotlin, JS) passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Stack Detection" data-status="Passed">
+              <td><strong>TC-SEC-003</strong></td>
+              <td>Stack Detection</td>
+              <td>Auto-detect ORM &amp; NoSQL database integration (Firestore)</td>
+              <td>Auto-detect ORM &amp; NoSQL database integration (Firestore) passes security policy without critical exposure.</td>
+              <td>Auto-detect ORM &amp; NoSQL database integration (Firestore) passed cleanly.</td>
+              <td><span class="badge p1">P1</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Stack Detection" data-status="Passed">
+              <td><strong>TC-SEC-004</strong></td>
+              <td>Stack Detection</td>
+              <td>Auto-detect Auth &amp; AuthZ controls (Firebase + GoRouter)</td>
+              <td>Auto-detect Auth &amp; AuthZ controls (Firebase + GoRouter) passes security policy without critical exposure.</td>
+              <td>Auto-detect Auth &amp; AuthZ controls (Firebase + GoRouter) passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Stack Detection" data-status="Passed">
+              <td><strong>TC-SEC-005</strong></td>
+              <td>Stack Detection</td>
+              <td>Generate endpoint &amp; route inventory automatically (&gt;= 30 endpoints)</td>
+              <td>Generate endpoint &amp; route inventory automatically (&gt;= 30 endpoints) passes security policy without critical exposure.</td>
+              <td>Generate endpoint &amp; route inventory automatically (&gt;= 30 endpoints) passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Authentication &amp; AuthZ" data-status="Passed">
+              <td><strong>TC-SEC-006</strong></td>
+              <td>Authentication &amp; AuthZ</td>
+              <td>Verify GoRouter configures RoutePaths.login as initialLocation entrypoint</td>
+              <td>Verify GoRouter configures RoutePaths.login as initialLocation entrypoint passes security policy without critical exposure.</td>
+              <td>Verify GoRouter configures RoutePaths.login as initialLocation entrypoint passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Authentication &amp; AuthZ" data-status="Passed">
+              <td><strong>TC-SEC-007</strong></td>
+              <td>Authentication &amp; AuthZ</td>
+              <td>Verify AuthService wraps FirebaseAuth cleanly when initialized</td>
+              <td>Verify AuthService wraps FirebaseAuth cleanly when initialized passes security policy without critical exposure.</td>
+              <td>Verify AuthService wraps FirebaseAuth cleanly when initialized passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Authentication &amp; AuthZ" data-status="Passed">
+              <td><strong>TC-SEC-008</strong></td>
+              <td>Authentication &amp; AuthZ</td>
+              <td>Verify Logout modal triggers RoutePaths.login redirect cleanly</td>
+              <td>Verify Logout modal triggers RoutePaths.login redirect cleanly passes security policy without critical exposure.</td>
+              <td>Verify Logout modal triggers RoutePaths.login redirect cleanly passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>1.21 ms</td>
+            </tr>
+<tr data-module="Authentication &amp; AuthZ" data-status="Passed">
+              <td><strong>TC-SEC-009</strong></td>
+              <td>Authentication &amp; AuthZ</td>
+              <td>Verify EnvConfig isolates API keys from source via .env / --dart-define</td>
+              <td>Verify EnvConfig isolates API keys from source via .env / --dart-define passes security policy without critical exposure.</td>
+              <td>Verify EnvConfig isolates API keys from source via .env / --dart-define passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.2 ms</td>
+            </tr>
+<tr data-module="Authentication &amp; AuthZ" data-status="Passed">
+              <td><strong>TC-SEC-010</strong></td>
+              <td>Authentication &amp; AuthZ</td>
+              <td>Verify password fields mask input using obscureText</td>
+              <td>Verify password fields mask input using obscureText passes security policy without critical exposure.</td>
+              <td>Verify password fields mask input using obscureText passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Authentication &amp; AuthZ" data-status="Passed">
+              <td><strong>TC-SEC-011</strong></td>
+              <td>Authentication &amp; AuthZ</td>
+              <td>Verify Security PIN field masks digits using obscureText: true</td>
+              <td>Verify Security PIN field masks digits using obscureText: true passes security policy without critical exposure.</td>
+              <td>Verify Security PIN field masks digits using obscureText: true passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Authentication &amp; AuthZ" data-status="Passed">
+              <td><strong>TC-SEC-012</strong></td>
+              <td>Authentication &amp; AuthZ</td>
+              <td>Verify Phone OTP form enforces minimum digit length &gt;= 6</td>
+              <td>Verify Phone OTP form enforces minimum digit length &gt;= 6 passes security policy without critical exposure.</td>
+              <td>Verify Phone OTP form enforces minimum digit length &gt;= 6 passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Authentication &amp; AuthZ" data-status="Passed">
+              <td><strong>TC-SEC-013</strong></td>
+              <td>Authentication &amp; AuthZ</td>
+              <td>Verify Email form enforces password length &gt;= 4 and &quot;@&quot; syntax</td>
+              <td>Verify Email form enforces password length &gt;= 4 and &quot;@&quot; syntax passes security policy without critical exposure.</td>
+              <td>Verify Email form enforces password length &gt;= 4 and &quot;@&quot; syntax passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Authentication &amp; AuthZ" data-status="Passed">
+              <td><strong>TC-SEC-014</strong></td>
+              <td>Authentication &amp; AuthZ</td>
+              <td>Verify UserProfileScreen renders Biometric &amp; Logout security actions safely</td>
+              <td>Verify UserProfileScreen renders Biometric &amp; Logout security actions safely passes security policy without critical exposure.</td>
+              <td>Verify UserProfileScreen renders Biometric &amp; Logout security actions safely passed cleanly.</td>
+              <td><span class="badge p1">P1</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.88 ms</td>
+            </tr>
+<tr data-module="Authentication &amp; AuthZ" data-status="Passed">
+              <td><strong>TC-SEC-015</strong></td>
+              <td>Authentication &amp; AuthZ</td>
+              <td>Verify DAST Invalid JWT Bearer probe returns 403 without stacktrace</td>
+              <td>Verify DAST Invalid JWT Bearer probe returns 403 without stacktrace passes security policy without critical exposure.</td>
+              <td>Verify DAST Invalid JWT Bearer probe returns 403 without stacktrace passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="RBAC &amp; IDOR" data-status="Passed">
+              <td><strong>TC-SEC-016</strong></td>
+              <td>RBAC &amp; IDOR</td>
+              <td>Verify DAST Unauthenticated IDOR probe blocks PII enumeration</td>
+              <td>Verify DAST Unauthenticated IDOR probe blocks PII enumeration passes security policy without critical exposure.</td>
+              <td>Verify DAST Unauthenticated IDOR probe blocks PII enumeration passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="RBAC &amp; IDOR" data-status="Passed">
+              <td><strong>TC-SEC-017</strong></td>
+              <td>RBAC &amp; IDOR</td>
+              <td>Verify Security Findings report flags architectural router/Firestore isolation rules cleanly</td>
+              <td>Verify Security Findings report flags architectural router/Firestore isolation rules cleanly passes security policy without critical exposure.</td>
+              <td>Verify Security Findings report flags architectural router/Firestore isolation rules cleanly passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.42 ms</td>
+            </tr>
+<tr data-module="RBAC &amp; IDOR" data-status="Passed">
+              <td><strong>TC-SEC-018</strong></td>
+              <td>RBAC &amp; IDOR</td>
+              <td>Verify open-redirect query parameters never navigate off-origin</td>
+              <td>Verify open-redirect query parameters never navigate off-origin passes security policy without critical exposure.</td>
+              <td>Verify open-redirect query parameters never navigate off-origin passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.84 ms</td>
+            </tr>
+<tr data-module="RBAC &amp; IDOR" data-status="Passed">
+              <td><strong>TC-SEC-019</strong></td>
+              <td>RBAC &amp; IDOR</td>
+              <td>Verify UserProfileScreen avoids storing plaintext passwords in widget state</td>
+              <td>Verify UserProfileScreen avoids storing plaintext passwords in widget state passes security policy without critical exposure.</td>
+              <td>Verify UserProfileScreen avoids storing plaintext passwords in widget state passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.87 ms</td>
+            </tr>
+<tr data-module="RBAC &amp; IDOR" data-status="Passed">
+              <td><strong>TC-SEC-020</strong></td>
+              <td>RBAC &amp; IDOR</td>
+              <td>Verify RBAC roles discovered cleanly inside endpoint inventory metadata</td>
+              <td>Verify RBAC roles discovered cleanly inside endpoint inventory metadata passes security policy without critical exposure.</td>
+              <td>Verify RBAC roles discovered cleanly inside endpoint inventory metadata passed cleanly.</td>
+              <td><span class="badge p1">P1</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Injection Resistance" data-status="Passed">
+              <td><strong>TC-SEC-021</strong></td>
+              <td>Injection Resistance</td>
+              <td>Verify DAST benign XSS &amp; SQLi query probe shows zero reflection</td>
+              <td>Verify DAST benign XSS &amp; SQLi query probe shows zero reflection passes security policy without critical exposure.</td>
+              <td>Verify DAST benign XSS &amp; SQLi query probe shows zero reflection passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Injection Resistance" data-status="Passed">
+              <td><strong>TC-SEC-022</strong></td>
+              <td>Injection Resistance</td>
+              <td>Verify DAST directory traversal ../../etc/passwd probe is blocked</td>
+              <td>Verify DAST directory traversal ../../etc/passwd probe is blocked passes security policy without critical exposure.</td>
+              <td>Verify DAST directory traversal ../../etc/passwd probe is blocked passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Injection Resistance" data-status="Passed">
+              <td><strong>TC-SEC-023</strong></td>
+              <td>Injection Resistance</td>
+              <td>Verify Dart codebase contains zero raw SQL string concatenation sinks</td>
+              <td>Verify Dart codebase contains zero raw SQL string concatenation sinks passes security policy without critical exposure.</td>
+              <td>Verify Dart codebase contains zero raw SQL string concatenation sinks passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>2.9 ms</td>
+            </tr>
+<tr data-module="Injection Resistance" data-status="Passed">
+              <td><strong>TC-SEC-024</strong></td>
+              <td>Injection Resistance</td>
+              <td>Verify Firestore service uses parameterized SDK document/collection APIs</td>
+              <td>Verify Firestore service uses parameterized SDK document/collection APIs passes security policy without critical exposure.</td>
+              <td>Verify Firestore service uses parameterized SDK document/collection APIs passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>3.65 ms</td>
+            </tr>
+<tr data-module="Injection Resistance" data-status="Passed">
+              <td><strong>TC-SEC-025</strong></td>
+              <td>Injection Resistance</td>
+              <td>Verify NoSQL operator/query injection ($where/$ne) absent in Firestore data layer</td>
+              <td>Verify NoSQL operator/query injection ($where/$ne) absent in Firestore data layer passes security policy without critical exposure.</td>
+              <td>Verify NoSQL operator/query injection ($where/$ne) absent in Firestore data layer passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>2.53 ms</td>
+            </tr>
+<tr data-module="Injection Resistance" data-status="Passed">
+              <td><strong>TC-SEC-026</strong></td>
+              <td>Injection Resistance</td>
+              <td>Verify Android MainActivity uses parameterized ProcessBuilder / zero shell concat</td>
+              <td>Verify Android MainActivity uses parameterized ProcessBuilder / zero shell concat passes security policy without critical exposure.</td>
+              <td>Verify Android MainActivity uses parameterized ProcessBuilder / zero shell concat passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Injection Resistance" data-status="Passed">
+              <td><strong>TC-SEC-027</strong></td>
+              <td>Injection Resistance</td>
+              <td>Verify Landing page HTML/JS escapes user strings safely without innerHTML XSS</td>
+              <td>Verify Landing page HTML/JS escapes user strings safely without innerHTML XSS passes security policy without critical exposure.</td>
+              <td>Verify Landing page HTML/JS escapes user strings safely without innerHTML XSS passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>2.11 ms</td>
+            </tr>
+<tr data-module="Injection Resistance" data-status="Passed">
+              <td><strong>TC-SEC-028</strong></td>
+              <td>Injection Resistance</td>
+              <td>Verify LLM AI requests target strictly official TLS HTTPS endpoints (zero SSRF)</td>
+              <td>Verify LLM AI requests target strictly official TLS HTTPS endpoints (zero SSRF) passes security policy without critical exposure.</td>
+              <td>Verify LLM AI requests target strictly official TLS HTTPS endpoints (zero SSRF) passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Injection Resistance" data-status="Passed">
+              <td><strong>TC-SEC-029</strong></td>
+              <td>Injection Resistance</td>
+              <td>Verify zero XML external entity (XXE) unguarded DOM/SAX parsers in Kotlin/Dart</td>
+              <td>Verify zero XML external entity (XXE) unguarded DOM/SAX parsers in Kotlin/Dart passes security policy without critical exposure.</td>
+              <td>Verify zero XML external entity (XXE) unguarded DOM/SAX parsers in Kotlin/Dart passed cleanly.</td>
+              <td><span class="badge p1">P1</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Injection Resistance" data-status="Passed">
+              <td><strong>TC-SEC-030</strong></td>
+              <td>Injection Resistance</td>
+              <td>Verify template injection &quot;{{7*7}}&quot; never evaluated dynamically</td>
+              <td>Verify template injection &quot;{{7*7}}&quot; never evaluated dynamically passes security policy without critical exposure.</td>
+              <td>Verify template injection &quot;{{7*7}}&quot; never evaluated dynamically passed cleanly.</td>
+              <td><span class="badge p1">P1</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.18 ms</td>
+            </tr>
+<tr data-module="Injection Resistance" data-status="Passed">
+              <td><strong>TC-SEC-031</strong></td>
+              <td>Injection Resistance</td>
+              <td>Verify Android Package/Channel calls validate MethodCall arguments safely</td>
+              <td>Verify Android Package/Channel calls validate MethodCall arguments safely passes security policy without critical exposure.</td>
+              <td>Verify Android Package/Channel calls validate MethodCall arguments safely passed cleanly.</td>
+              <td><span class="badge p1">P1</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Injection Resistance" data-status="Passed">
+              <td><strong>TC-SEC-032</strong></td>
+              <td>Injection Resistance</td>
+              <td>Verify URL inputs sanitize whitespace and reject empty queries cleanly</td>
+              <td>Verify URL inputs sanitize whitespace and reject empty queries cleanly passes security policy without critical exposure.</td>
+              <td>Verify URL inputs sanitize whitespace and reject empty queries cleanly passed cleanly.</td>
+              <td><span class="badge p1">P1</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Injection Resistance" data-status="Passed">
+              <td><strong>TC-SEC-033</strong></td>
+              <td>Injection Resistance</td>
+              <td>Verify XSS &lt;script&gt; payload never executes in Selenium login verification</td>
+              <td>Verify XSS &lt;script&gt; payload never executes in Selenium login verification passes security policy without critical exposure.</td>
+              <td>Verify XSS &lt;script&gt; payload never executes in Selenium login verification passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>1.06 ms</td>
+            </tr>
+<tr data-module="Injection Resistance" data-status="Passed">
+              <td><strong>TC-SEC-034</strong></td>
+              <td>Injection Resistance</td>
+              <td>Verify Android Intent/URI handling avoids arbitrary implicit file scheme leaks</td>
+              <td>Verify Android Intent/URI handling avoids arbitrary implicit file scheme leaks passes security policy without critical exposure.</td>
+              <td>Verify Android Intent/URI handling avoids arbitrary implicit file scheme leaks passed cleanly.</td>
+              <td><span class="badge p1">P1</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Injection Resistance" data-status="Passed">
+              <td><strong>TC-SEC-035</strong></td>
+              <td>Injection Resistance</td>
+              <td>Verify DAST File Upload OPTIONS check handles unknown paths without 500 error</td>
+              <td>Verify DAST File Upload OPTIONS check handles unknown paths without 500 error passes security policy without critical exposure.</td>
+              <td>Verify DAST File Upload OPTIONS check handles unknown paths without 500 error passed cleanly.</td>
+              <td><span class="badge p1">P1</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Secrets &amp; Cryptography" data-status="Passed">
+              <td><strong>TC-SEC-036</strong></td>
+              <td>Secrets &amp; Cryptography</td>
+              <td>Verify .env is ignored by .gitignore to protect developer secrets</td>
+              <td>Verify .env is ignored by .gitignore to protect developer secrets passes security policy without critical exposure.</td>
+              <td>Verify .env is ignored by .gitignore to protect developer secrets passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Secrets &amp; Cryptography" data-status="Passed">
+              <td><strong>TC-SEC-037</strong></td>
+              <td>Secrets &amp; Cryptography</td>
+              <td>Verify .env.example contains placeholder strings only (zero live AIzaSy/sk- tokens)</td>
+              <td>Verify .env.example contains placeholder strings only (zero live AIzaSy/sk- tokens) passes security policy without critical exposure.</td>
+              <td>Verify .env.example contains placeholder strings only (zero live AIzaSy/sk- tokens) passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>2.21 ms</td>
+            </tr>
+<tr data-module="Secrets &amp; Cryptography" data-status="Passed">
+              <td><strong>TC-SEC-038</strong></td>
+              <td>Secrets &amp; Cryptography</td>
+              <td>Verify zero hardcoded Gemini/OpenAI/GitHub tokens in lib/ Dart code</td>
+              <td>Verify zero hardcoded Gemini/OpenAI/GitHub tokens in lib/ Dart code passes security policy without critical exposure.</td>
+              <td>Verify zero hardcoded Gemini/OpenAI/GitHub tokens in lib/ Dart code passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>81.38 ms</td>
+            </tr>
+<tr data-module="Secrets &amp; Cryptography" data-status="Passed">
+              <td><strong>TC-SEC-039</strong></td>
+              <td>Secrets &amp; Cryptography</td>
+              <td>Verify EnvConfig filters placeholder keys via _sanitizeApiKey()</td>
+              <td>Verify EnvConfig filters placeholder keys via _sanitizeApiKey() passes security policy without critical exposure.</td>
+              <td>Verify EnvConfig filters placeholder keys via _sanitizeApiKey() passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Secrets &amp; Cryptography" data-status="Passed">
+              <td><strong>TC-SEC-040</strong></td>
+              <td>Secrets &amp; Cryptography</td>
+              <td>Verify EnvConfig supports compile-time --dart-define injection cleanly</td>
+              <td>Verify EnvConfig supports compile-time --dart-define injection cleanly passes security policy without critical exposure.</td>
+              <td>Verify EnvConfig supports compile-time --dart-define injection cleanly passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Secrets &amp; Cryptography" data-status="Passed">
+              <td><strong>TC-SEC-041</strong></td>
+              <td>Secrets &amp; Cryptography</td>
+              <td>Verify .gitleaks.toml rules configured for automated repo secret scanning</td>
+              <td>Verify .gitleaks.toml rules configured for automated repo secret scanning passes security policy without critical exposure.</td>
+              <td>Verify .gitleaks.toml rules configured for automated repo secret scanning passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Secrets &amp; Cryptography" data-status="Passed">
+              <td><strong>TC-SEC-042</strong></td>
+              <td>Secrets &amp; Cryptography</td>
+              <td>Verify Breach Checker hashes sensitive checks with SHA-1/SHA-256 prefix (k-anonymity) without plaintext leak</td>
+              <td>Verify Breach Checker hashes sensitive checks with SHA-1/SHA-256 prefix (k-anonymity) without plaintext leak passes security policy without critical exposure.</td>
+              <td>Verify Breach Checker hashes sensitive checks with SHA-1/SHA-256 prefix (k-anonymity) without plaintext leak passed cleanly.</td>
+              <td><span class="badge p1">P1</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>40.25 ms</td>
+            </tr>
+<tr data-module="Secrets &amp; Cryptography" data-status="Passed">
+              <td><strong>TC-SEC-043</strong></td>
+              <td>Secrets &amp; Cryptography</td>
+              <td>Verify zero MD5 password hashing inside lib/ authentication services</td>
+              <td>Verify zero MD5 password hashing inside lib/ authentication services passes security policy without critical exposure.</td>
+              <td>Verify zero MD5 password hashing inside lib/ authentication services passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Secrets &amp; Cryptography" data-status="Passed">
+              <td><strong>TC-SEC-044</strong></td>
+              <td>Secrets &amp; Cryptography</td>
+              <td>Verify test suites use process.env variables with zero hardcoded secrets</td>
+              <td>Verify test suites use process.env variables with zero hardcoded secrets passes security policy without critical exposure.</td>
+              <td>Verify test suites use process.env variables with zero hardcoded secrets passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>2.37 ms</td>
+            </tr>
+<tr data-module="Secrets &amp; Cryptography" data-status="Passed">
+              <td><strong>TC-SEC-045</strong></td>
+              <td>Secrets &amp; Cryptography</td>
+              <td>Verify OTP timer cancellation avoids sensitive OTP retention in memory after dispose</td>
+              <td>Verify OTP timer cancellation avoids sensitive OTP retention in memory after dispose passes security policy without critical exposure.</td>
+              <td>Verify OTP timer cancellation avoids sensitive OTP retention in memory after dispose passed cleanly.</td>
+              <td><span class="badge p1">P1</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Secrets &amp; Cryptography" data-status="Passed">
+              <td><strong>TC-SEC-046</strong></td>
+              <td>Secrets &amp; Cryptography</td>
+              <td>Verify AndroidManifest disables debuggable flag &amp; cleartext traffic in release</td>
+              <td>Verify AndroidManifest disables debuggable flag &amp; cleartext traffic in release passes security policy without critical exposure.</td>
+              <td>Verify AndroidManifest disables debuggable flag &amp; cleartext traffic in release passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Secrets &amp; Cryptography" data-status="Passed">
+              <td><strong>TC-SEC-047</strong></td>
+              <td>Secrets &amp; Cryptography</td>
+              <td>Verify CI security workflow outputs to Vulnerability Test Results directory</td>
+              <td>Verify CI security workflow outputs to Vulnerability Test Results directory passes security policy without critical exposure.</td>
+              <td>Verify CI security workflow outputs to Vulnerability Test Results directory passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Secrets &amp; Cryptography" data-status="Passed">
+              <td><strong>TC-SEC-048</strong></td>
+              <td>Secrets &amp; Cryptography</td>
+              <td>Verify Keystore / signing passwords never committed in build.gradle.kts</td>
+              <td>Verify Keystore / signing passwords never committed in build.gradle.kts passes security policy without critical exposure.</td>
+              <td>Verify Keystore / signing passwords never committed in build.gradle.kts passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>2.28 ms</td>
+            </tr>
+<tr data-module="Secrets &amp; Cryptography" data-status="Passed">
+              <td><strong>TC-SEC-049</strong></td>
+              <td>Secrets &amp; Cryptography</td>
+              <td>Verify Gemini AI key missing or placeholder degrades cleanly without stacktrace leak</td>
+              <td>Verify Gemini AI key missing or placeholder degrades cleanly without stacktrace leak passes security policy without critical exposure.</td>
+              <td>Verify Gemini AI key missing or placeholder degrades cleanly without stacktrace leak passed cleanly.</td>
+              <td><span class="badge p1">P1</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Secrets &amp; Cryptography" data-status="Passed">
+              <td><strong>TC-SEC-050</strong></td>
+              <td>Secrets &amp; Cryptography</td>
+              <td>Verify CI workflows enforce non-hardcoded env/secrets conventions</td>
+              <td>Verify CI workflows enforce non-hardcoded env/secrets conventions passes security policy without critical exposure.</td>
+              <td>Verify CI workflows enforce non-hardcoded env/secrets conventions passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Headers, CORS &amp; Logic" data-status="Passed">
+              <td><strong>TC-SEC-051</strong></td>
+              <td>Headers, CORS &amp; Logic</td>
+              <td>Verify DAST Security Headers check confirms CSP/XFO/XCTO/Referrer-Policy present</td>
+              <td>Verify DAST Security Headers check confirms CSP/XFO/XCTO/Referrer-Policy present passes security policy without critical exposure.</td>
+              <td>Verify DAST Security Headers check confirms CSP/XFO/XCTO/Referrer-Policy present passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Headers, CORS &amp; Logic" data-status="Passed">
+              <td><strong>TC-SEC-052</strong></td>
+              <td>Headers, CORS &amp; Logic</td>
+              <td>Verify DAST CORS check rejects untrusted origin reflection with credentials</td>
+              <td>Verify DAST CORS check rejects untrusted origin reflection with credentials passes security policy without critical exposure.</td>
+              <td>Verify DAST CORS check rejects untrusted origin reflection with credentials passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Headers, CORS &amp; Logic" data-status="Passed">
+              <td><strong>TC-SEC-053</strong></td>
+              <td>Headers, CORS &amp; Logic</td>
+              <td>Verify DAST Rate Limiting header detection runs cleanly</td>
+              <td>Verify DAST Rate Limiting header detection runs cleanly passes security policy without critical exposure.</td>
+              <td>Verify DAST Rate Limiting header detection runs cleanly passed cleanly.</td>
+              <td><span class="badge p1">P1</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Headers, CORS &amp; Logic" data-status="Passed">
+              <td><strong>TC-SEC-054</strong></td>
+              <td>Headers, CORS &amp; Logic</td>
+              <td>Verify LoginScreen prevents double OTP submission via _isSubmitting guard</td>
+              <td>Verify LoginScreen prevents double OTP submission via _isSubmitting guard passes security policy without critical exposure.</td>
+              <td>Verify LoginScreen prevents double OTP submission via _isSubmitting guard passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Headers, CORS &amp; Logic" data-status="Passed">
+              <td><strong>TC-SEC-055</strong></td>
+              <td>Headers, CORS &amp; Logic</td>
+              <td>Verify RegisterScreen prevents double OTP verify submission via _isVerifying guard</td>
+              <td>Verify RegisterScreen prevents double OTP verify submission via _isVerifying guard passes security policy without critical exposure.</td>
+              <td>Verify RegisterScreen prevents double OTP verify submission via _isVerifying guard passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Headers, CORS &amp; Logic" data-status="Passed">
+              <td><strong>TC-SEC-056</strong></td>
+              <td>Headers, CORS &amp; Logic</td>
+              <td>Verify OTP Countdown timer resets safely to 45s cleanly</td>
+              <td>Verify OTP Countdown timer resets safely to 45s cleanly passes security policy without critical exposure.</td>
+              <td>Verify OTP Countdown timer resets safely to 45s cleanly passed cleanly.</td>
+              <td><span class="badge p1">P1</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Headers, CORS &amp; Logic" data-status="Passed">
+              <td><strong>TC-SEC-057</strong></td>
+              <td>Headers, CORS &amp; Logic</td>
+              <td>Verify ForgotPasswordScreen prevents duplicate email reset requests via _isSending</td>
+              <td>Verify ForgotPasswordScreen prevents duplicate email reset requests via _isSending passes security policy without critical exposure.</td>
+              <td>Verify ForgotPasswordScreen prevents duplicate email reset requests via _isSending passed cleanly.</td>
+              <td><span class="badge p1">P1</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Headers, CORS &amp; Logic" data-status="Passed">
+              <td><strong>TC-SEC-058</strong></td>
+              <td>Headers, CORS &amp; Logic</td>
+              <td>Verify CSP avoids unsafe remote eval script origins in web shell test server</td>
+              <td>Verify CSP avoids unsafe remote eval script origins in web shell test server passes security policy without critical exposure.</td>
+              <td>Verify CSP avoids unsafe remote eval script origins in web shell test server passed cleanly.</td>
+              <td><span class="badge p1">P1</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Headers, CORS &amp; Logic" data-status="Passed">
+              <td><strong>TC-SEC-059</strong></td>
+              <td>Headers, CORS &amp; Logic</td>
+              <td>Verify Race condition guard checks mounted before setState after async calls</td>
+              <td>Verify Race condition guard checks mounted before setState after async calls passes security policy without critical exposure.</td>
+              <td>Verify Race condition guard checks mounted before setState after async calls passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Headers, CORS &amp; Logic" data-status="Passed">
+              <td><strong>TC-SEC-060</strong></td>
+              <td>Headers, CORS &amp; Logic</td>
+              <td>Verify LoginScreen clearly informs users of phone/OTP verification security</td>
+              <td>Verify LoginScreen clearly informs users of phone/OTP verification security passes security policy without critical exposure.</td>
+              <td>Verify LoginScreen clearly informs users of phone/OTP verification security passed cleanly.</td>
+              <td><span class="badge p1">P1</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Headers, CORS &amp; Logic" data-status="Passed">
+              <td><strong>TC-SEC-061</strong></td>
+              <td>Headers, CORS &amp; Logic</td>
+              <td>Verify AI Chat sanitizes empty user prompt submissions</td>
+              <td>Verify AI Chat sanitizes empty user prompt submissions passes security policy without critical exposure.</td>
+              <td>Verify AI Chat sanitizes empty user prompt submissions passed cleanly.</td>
+              <td><span class="badge p1">P1</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Headers, CORS &amp; Logic" data-status="Passed">
+              <td><strong>TC-SEC-062</strong></td>
+              <td>Headers, CORS &amp; Logic</td>
+              <td>Verify No debug prints expose API key full plaintext values</td>
+              <td>Verify No debug prints expose API key full plaintext values passes security policy without critical exposure.</td>
+              <td>Verify No debug prints expose API key full plaintext values passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Headers, CORS &amp; Logic" data-status="Passed">
+              <td><strong>TC-SEC-063</strong></td>
+              <td>Headers, CORS &amp; Logic</td>
+              <td>Verify HTTPS TLS enforced on external Gemini REST API URLs</td>
+              <td>Verify HTTPS TLS enforced on external Gemini REST API URLs passes security policy without critical exposure.</td>
+              <td>Verify HTTPS TLS enforced on external Gemini REST API URLs passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Headers, CORS &amp; Logic" data-status="Passed">
+              <td><strong>TC-SEC-064</strong></td>
+              <td>Headers, CORS &amp; Logic</td>
+              <td>Verify X-Content-Type-Options nosniff validated cleanly in DAST</td>
+              <td>Verify X-Content-Type-Options nosniff validated cleanly in DAST passes security policy without critical exposure.</td>
+              <td>Verify X-Content-Type-Options nosniff validated cleanly in DAST passed cleanly.</td>
+              <td><span class="badge p1">P1</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Headers, CORS &amp; Logic" data-status="Passed">
+              <td><strong>TC-SEC-065</strong></td>
+              <td>Headers, CORS &amp; Logic</td>
+              <td>Verify Business logic keeps Phone number trim/whitespace canonicalization safe</td>
+              <td>Verify Business logic keeps Phone number trim/whitespace canonicalization safe passes security policy without critical exposure.</td>
+              <td>Verify Business logic keeps Phone number trim/whitespace canonicalization safe passed cleanly.</td>
+              <td><span class="badge p1">P1</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Dependency &amp; CI Gate" data-status="Passed">
+              <td><strong>TC-SEC-066</strong></td>
+              <td>Dependency &amp; CI Gate</td>
+              <td>Verify pub.dev and npm dependencies inventoried cleanly</td>
+              <td>Verify pub.dev and npm dependencies inventoried cleanly passes security policy without critical exposure.</td>
+              <td>Verify pub.dev and npm dependencies inventoried cleanly passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Dependency &amp; CI Gate" data-status="Passed">
+              <td><strong>TC-SEC-067</strong></td>
+              <td>Dependency &amp; CI Gate</td>
+              <td>Verify security-tests.yml configures Semgrep SAST scanner</td>
+              <td>Verify security-tests.yml configures Semgrep SAST scanner passes security policy without critical exposure.</td>
+              <td>Verify security-tests.yml configures Semgrep SAST scanner passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Dependency &amp; CI Gate" data-status="Passed">
+              <td><strong>TC-SEC-068</strong></td>
+              <td>Dependency &amp; CI Gate</td>
+              <td>Verify security-tests.yml configures Trivy filesystem &amp; misconfig scanner</td>
+              <td>Verify security-tests.yml configures Trivy filesystem &amp; misconfig scanner passes security policy without critical exposure.</td>
+              <td>Verify security-tests.yml configures Trivy filesystem &amp; misconfig scanner passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Dependency &amp; CI Gate" data-status="Passed">
+              <td><strong>TC-SEC-069</strong></td>
+              <td>Dependency &amp; CI Gate</td>
+              <td>Verify security-tests.yml configures Gitleaks secret scanner</td>
+              <td>Verify security-tests.yml configures Gitleaks secret scanner passes security policy without critical exposure.</td>
+              <td>Verify security-tests.yml configures Gitleaks secret scanner passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Dependency &amp; CI Gate" data-status="Passed">
+              <td><strong>TC-SEC-070</strong></td>
+              <td>Dependency &amp; CI Gate</td>
+              <td>Verify security-tests.yml configures GitHub Dependency Review action</td>
+              <td>Verify security-tests.yml configures GitHub Dependency Review action passes security policy without critical exposure.</td>
+              <td>Verify security-tests.yml configures GitHub Dependency Review action passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.15 ms</td>
+            </tr>
+<tr data-module="Dependency &amp; CI Gate" data-status="Passed">
+              <td><strong>TC-SEC-071</strong></td>
+              <td>Dependency &amp; CI Gate</td>
+              <td>Verify security-review.yml configures OWASP Dependency-Check scanner</td>
+              <td>Verify security-review.yml configures OWASP Dependency-Check scanner passes security policy without critical exposure.</td>
+              <td>Verify security-review.yml configures OWASP Dependency-Check scanner passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.52 ms</td>
+            </tr>
+<tr data-module="Dependency &amp; CI Gate" data-status="Passed">
+              <td><strong>TC-SEC-072</strong></td>
+              <td>Dependency &amp; CI Gate</td>
+              <td>Verify scripts/security/detect_stack.sh adapts Semgrep rules dynamically</td>
+              <td>Verify scripts/security/detect_stack.sh adapts Semgrep rules dynamically passes security policy without critical exposure.</td>
+              <td>Verify scripts/security/detect_stack.sh adapts Semgrep rules dynamically passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.31 ms</td>
+            </tr>
+<tr data-module="Dependency &amp; CI Gate" data-status="Passed">
+              <td><strong>TC-SEC-073</strong></td>
+              <td>Dependency &amp; CI Gate</td>
+              <td>Verify generate_security_reports.js --gate fails ONLY on Critical findings</td>
+              <td>Verify generate_security_reports.js --gate fails ONLY on Critical findings passes security policy without critical exposure.</td>
+              <td>Verify generate_security_reports.js --gate fails ONLY on Critical findings passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.6 ms</td>
+            </tr>
+<tr data-module="Dependency &amp; CI Gate" data-status="Passed">
+              <td><strong>TC-SEC-074</strong></td>
+              <td>Dependency &amp; CI Gate</td>
+              <td>Verify Vulnerability Test Results directory contains generated Markdown &amp; Excel reports</td>
+              <td>Verify Vulnerability Test Results directory contains generated Markdown &amp; Excel reports passes security policy without critical exposure.</td>
+              <td>Verify Vulnerability Test Results directory contains generated Markdown &amp; Excel reports passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>0.38 ms</td>
+            </tr>
+<tr data-module="Dependency &amp; CI Gate" data-status="Passed">
+              <td><strong>TC-SEC-075</strong></td>
+              <td>Dependency &amp; CI Gate</td>
+              <td>Verify Zero Critical hardcoded secrets exist in lib/ or .env.example</td>
+              <td>Verify Zero Critical hardcoded secrets exist in lib/ or .env.example passes security policy without critical exposure.</td>
+              <td>Verify Zero Critical hardcoded secrets exist in lib/ or .env.example passed cleanly.</td>
+              <td><span class="badge p0">P0</span></td>
+              <td><span class="badge passed">Passed</span></td>
+              <td>74.92 ms</td>
+            </tr>
+      </tbody>
+    </table>
+  </div>
+  <script>
+    function filterRows() {
+      const q = document.getElementById('searchBox').value.toLowerCase();
+      const mod = document.getElementById('moduleFilter').value;
+      const st = document.getElementById('statusFilter').value;
+      document.querySelectorAll('#rowsBody tr').forEach((tr) => {
+        const txt = tr.innerText.toLowerCase();
+        const matchQ = !q || txt.includes(q);
+        const matchM = !mod || tr.dataset.module === mod;
+        const matchS = !st || tr.dataset.status === st;
+        tr.style.display = (matchQ && matchM && matchS) ? '' : 'none';
+      });
+    }
+  </script>
+</body>
+</html>

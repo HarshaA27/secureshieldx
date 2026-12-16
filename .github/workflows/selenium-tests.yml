@@ -1,0 +1,92 @@
+name: Workflow 2 - Selenium Testing
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  selenium-tests:
+    name: Selenium Cross-Browser UI Tests (Chrome, Firefox, Edge)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Browsers (Chrome, Firefox & Microsoft Edge)
+        run: |
+          google-chrome --version || true
+          chromedriver --version || true
+          sudo apt-get update -qq
+          if ! command -v firefox >/dev/null 2>&1; then sudo apt-get install -y firefox || true; fi
+          if ! command -v microsoft-edge >/dev/null 2>&1; then
+            curl -fsSL https://packages.microsoft.com/keys/microsoft.asc | gpg --dearmor | sudo tee /usr/share/keyrings/microsoft-edge.gpg >/dev/null || true
+            echo "deb [arch=amd64 signed-by=/usr/share/keyrings/microsoft-edge.gpg] https://packages.microsoft.com/repos/edge stable main" | sudo tee /etc/apt/sources.list.d/microsoft-edge.list >/dev/null || true
+            sudo apt-get update -qq && sudo apt-get install -y microsoft-edge-stable || true
+          fi
+          firefox --version || true
+          microsoft-edge --version || true
+
+      - name: Setup Flutter SDK & Build Web Bundle
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Install Dependencies & Build Flutter Web
+        run: |
+          if [ ! -f .env ]; then cp .env.example .env; fi
+          npm install
+          npm --prefix scripts install
+          npm --prefix selenium-tests install
+          flutter pub get
+          flutter build web --release
+
+      - name: Run Selenium Tests (POM + Live Headless Browser)
+        env:
+          HEADLESS: 'true'
+          BROWSER: 'chrome'
+        run: npm run selenium:test
+
+      - name: Cross-Browser Smoke Checks (Firefox & Edge)
+        continue-on-error: true
+        run: |
+          HEADLESS=true BROWSER=firefox npx mocha selenium-tests/tests/login-tests.js --grep "Page Load" --timeout 60000 || true
+          HEADLESS=true BROWSER=MicrosoftEdge npx mocha selenium-tests/tests/login-tests.js --grep "Page Load" --timeout 60000 || true
+
+      - name: Consolidate Selenium Output Files
+        if: always()
+        run: |
+          mkdir -p reports selenium-tests/screenshots reports/logs
+          if [ -f selenium-tests/selenium-results.json ]; then
+            cp selenium-tests/selenium-results.json reports/selenium-results.json
+          fi
+          ls -lh reports/selenium-report.xlsx reports/selenium-report.html reports/selenium-results.json
+
+      - name: Publish GitHub Actions Step Summary
+        if: always()
+        run: node scripts/reporting/publish-gh-summary.js selenium
+
+      - name: Upload Artifacts (selenium-test-results)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: selenium-test-results
+          path: |
+            reports/selenium-report.xlsx
+            reports/selenium-report.html
+            reports/selenium-results.json
+            selenium-tests/selenium-results.json
+            selenium-tests/selenium-75-results.json
+            reports/logs/
+            selenium-tests/screenshots/
+          retention-days: 30

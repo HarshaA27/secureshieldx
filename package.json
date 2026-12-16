@@ -1,0 +1,20 @@
+{
+  "name": "secureshieldx-qa-automation",
+  "version": "1.0.0",
+  "description": "Root QA, Performance, Security & Reporting Runner for SecureShield X",
+  "private": true,
+  "scripts": {
+    "appium:test": "node appium-tests/tests/app-e2e-suite-75.js",
+    "selenium:test": "node selenium-tests/tests/selenium-75-suite.js && mocha selenium-tests/tests/login-tests.js --timeout 60000",
+    "load:test": "node load-tests/tests/load-75-suite.js",
+    "security:test": "node security-tests/tests/security-75-suite.js",
+    "security:scan": "node scripts/security/detect_stack.js && node scripts/security/dast_non_destructive.js && node scripts/security/generate_security_reports.js",
+    "security:gate": "node scripts/security/generate_security_reports.js --gate",
+    "reports:all": "node scripts/generate-all-reports.js"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0",
+    "mocha": "^10.8.2",
+    "selenium-webdriver": "^4.28.0"
+  }
+}

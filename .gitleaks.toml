@@ -1,0 +1,8 @@
+title = "SecureShield X Gitleaks Config"
+
+[allowlist]
+description = "Allowlist Firebase Android client config identifier file (tracked in SEC-007)"
+paths = [
+  '''android/app/google-services\.json$''',
+  '''Vulnerability Test Results/.*'''
+]
